@@ -17,7 +17,6 @@ import androidx.glance.appwidget.AppWidgetId
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.provideContent
-import androidx.glance.appwidget.updateAll
 import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Column
@@ -143,11 +142,7 @@ class CompleteTaskAction : ActionCallback {
                 setOf(DirtyField.STATUS, DirtyField.COMPLETED_AT, DirtyField.PERCENT_COMPLETE),
             )
             SyncScheduler.enqueueOneTime(context)
-            try {
-                ScopedListWidget().updateAll(context)
-            } catch (_: Exception) {
-                // A widget refresh failure must not revert the completed task.
-            }
+            WidgetUpdater.update(context)
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
         } catch (_: Exception) {
