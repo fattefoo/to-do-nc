@@ -6,4 +6,6 @@
     <string name="notification_due_now">Jetzt fällig</string>
     <string name="scoped_list_widget_label">Listen-Verknüpfung</string>
     <string name="scoped_list_widget_description">Öffnet eine ausgewählte Liste.</string>
+    <string name="login_browser_title">Nextcloud-Anmeldung</string>
+    <string name="login_browser_close">Schließen</string>
 </resources>

@@ -6,4 +6,6 @@
     <string name="notification_due_now">À faire maintenant</string>
     <string name="scoped_list_widget_label">Raccourci vers une liste</string>
     <string name="scoped_list_widget_description">Ouvre une liste sélectionnée.</string>
+    <string name="login_browser_title">Connexion Nextcloud</string>
+    <string name="login_browser_close">Fermer</string>
 </resources>

@@ -32,6 +32,15 @@ class SettingsStoreTest {
     }
 
     @Test
+    fun tabletScopeIsPersisted() {
+        val store = SettingsStore(context)
+        store.setTabletScope("list:abc")
+
+        assertEquals("list:abc", store.settings.value.tabletScope)
+        assertEquals("list:abc", SettingsStore(context).settings.value.tabletScope)
+    }
+
+    @Test
     fun languageChangeIsPersisted() {
         val store = SettingsStore(context)
         store.setLanguage(AppLanguage.PORTUGUESE)

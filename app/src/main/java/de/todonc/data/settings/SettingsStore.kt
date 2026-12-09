@@ -13,6 +13,7 @@ data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColor: Boolean = true,
     val language: AppLanguage = AppLanguage.SYSTEM,
+    val tabletScope: String = "filter:MY_DAY",
 )
 
 class SettingsStore(context: Context) {
@@ -26,11 +27,14 @@ class SettingsStore(context: Context) {
 
     fun setLanguage(language: AppLanguage) = update(mutableSettings.value.copy(language = language))
 
+    fun setTabletScope(scope: String) = update(mutableSettings.value.copy(tabletScope = scope))
+
     private fun update(settings: AppSettings) {
         preferences.edit()
             .putString(KEY_THEME_MODE, settings.themeMode.name)
             .putBoolean(KEY_DYNAMIC_COLOR, settings.dynamicColor)
             .putString(KEY_LANGUAGE, settings.language.name)
+            .putString(KEY_TABLET_SCOPE, settings.tabletScope)
             .apply()
         mutableSettings.value = settings
     }
@@ -43,6 +47,7 @@ class SettingsStore(context: Context) {
         language = preferences.getString(KEY_LANGUAGE, null)
             ?.let { runCatching { AppLanguage.valueOf(it) }.getOrNull() }
             ?: AppLanguage.SYSTEM,
+        tabletScope = preferences.getString(KEY_TABLET_SCOPE, null) ?: "filter:MY_DAY",
     )
 
     private companion object {
@@ -50,5 +55,6 @@ class SettingsStore(context: Context) {
         const val KEY_THEME_MODE = "theme_mode"
         const val KEY_DYNAMIC_COLOR = "dynamic_color"
         const val KEY_LANGUAGE = "language"
+        const val KEY_TABLET_SCOPE = "tablet_scope"
     }
 }

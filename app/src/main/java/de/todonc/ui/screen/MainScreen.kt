@@ -122,6 +122,8 @@ fun MainScreen(
     onSearchPrincipals: (String) -> Unit = {},
     onShare: (TaskList, Principal, Boolean, Boolean) -> Unit = { _, _, _, _ -> },
     onUnshare: (TaskList, Share, Boolean) -> Unit = { _, _, _ -> },
+    selectedListId: String? = null,
+    selectedFilter: TaskViewFilter? = null,
 ) {
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
@@ -170,6 +172,13 @@ fun MainScreen(
                         smartViews.forEach { (label, icon, filter) ->
                             Row(
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                    .background(
+                                        if (selectedFilter == filter) {
+                                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+                                        } else {
+                                            Color.Transparent
+                                        },
+                                    )
                                     .clickable { onOpenSmartView(filter) }
                                     .padding(horizontal = 16.dp)
                                     .testTag("smart-view-${filter.name}"),
@@ -218,6 +227,7 @@ fun MainScreen(
                             ListTree(
                                 lists = editableLists,
                                 openTaskCounts = openTaskCounts,
+                                selectedListId = selectedListId,
                                 modifier = Modifier.weight(1f),
                                 onOpenList = onOpenList,
                             )
@@ -305,6 +315,7 @@ private fun ListTree(
     openTaskCounts: Map<String, Int>,
     modifier: Modifier = Modifier,
     onOpenList: (TaskList) -> Unit = {},
+    selectedListId: String? = null,
 ) {
     val tree = ListTreeBuilder.build(lists.filterNot(TaskList::readOnly))
     LazyColumn(modifier = modifier.testTag("list-tree")) {
@@ -314,6 +325,13 @@ private fun ListTree(
             Row(
                 modifier = Modifier.fillMaxWidth()
                     .heightIn(min = 60.dp)
+                    .background(
+                        if (selectedListId == item.list.listId) {
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+                        } else {
+                            Color.Transparent
+                        },
+                    )
                     .clickable { onOpenList(item.list) }
                     .padding(start = (16 + item.depth * 20).dp, end = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,

@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
@@ -21,6 +22,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import de.todonc.AppContainer
+import de.todonc.LoginWebViewActivity
 import de.todonc.WidgetTarget
 import de.todonc.data.sync.SyncScheduler
 import de.todonc.ui.screen.LoginScreen
@@ -41,6 +43,7 @@ import de.todonc.ui.screen.TaskDetailViewModelFactory
 import de.todonc.ui.screen.TaskListScreen
 import de.todonc.ui.screen.TaskListViewModel
 import de.todonc.ui.screen.TaskListViewModelFactory
+import de.todonc.ui.screen.TabletHomeScreen
 import de.todonc.ui.screen.TaskViewFilter
 import kotlinx.coroutines.launch
 
@@ -101,40 +104,58 @@ fun ToDoNCNavHost(container: AppContainer, widgetTarget: WidgetTarget? = null) {
                     onLanguageChange = container.settingsStore::setLanguage,
                     onConnect = { serverUrl ->
                         loginViewModel.connect(serverUrl) { url ->
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                            context.startActivity(
+                                Intent(context, LoginWebViewActivity::class.java)
+                                    .putExtra(LoginWebViewActivity.EXTRA_LOGIN_URL, url),
+                            )
                         }
                     },
                 )
             }
             composable(MAIN) {
-                val mainViewModel: MainViewModel = viewModel(
-                    factory = MainViewModelFactory(container),
-                )
-                MainScreen(
-                    state = mainViewModel.state.collectAsState().value,
-                    shareState = mainViewModel.shareState.collectAsState().value,
-                    lists = mainViewModel.lists.collectAsState().value,
-                    openTaskCounts = mainViewModel.openTaskCounts.collectAsState().value,
-                    accountName = credentials?.displayName?.takeIf(String::isNotBlank) ?: credentials?.loginName.orEmpty(),
-                    accountUrl = credentials?.serverUrl.orEmpty(),
-                    onSync = mainViewModel::sync,
-                    onOpenSearch = { navController.navigate(SEARCH) },
-                    onOpenSettings = { navController.navigate(SETTINGS) },
-                    onAddAccount = { navController.navigate(LOGIN) },
-                    onManageAccounts = { navController.navigate(ACCOUNTS) },
-                    onOpenList = { list -> navController.navigate("task-list/${list.listId}") },
-                    onOpenSmartView = { filter -> navController.navigate("smart-view/${filter.name}") },
-                    onCreateList = mainViewModel::createList,
-                    onRenameList = mainViewModel::renameList,
-                    onSetListColor = mainViewModel::setListColor,
-                    onMoveList = mainViewModel::moveList,
-                    onDeleteList = mainViewModel::deleteList,
-                    onSetListOrder = mainViewModel::setListOrder,
-                    onShareList = mainViewModel::loadShares,
-                    onSearchPrincipals = mainViewModel::searchPrincipals,
-                    onShare = mainViewModel::shareList,
-                    onUnshare = mainViewModel::unshareList,
-                )
+                val tablet = LocalConfiguration.current.screenWidthDp >= 720
+                if (tablet) {
+                    TabletHomeScreen(
+                        container = container,
+                        accountName = credentials?.displayName?.takeIf(String::isNotBlank) ?: credentials?.loginName.orEmpty(),
+                        accountUrl = credentials?.serverUrl.orEmpty(),
+                        onOpenSearch = { navController.navigate(SEARCH) },
+                        onOpenSettings = { navController.navigate(SETTINGS) },
+                        onAddAccount = { navController.navigate(LOGIN) },
+                        onManageAccounts = { navController.navigate(ACCOUNTS) },
+                        onCreateTask = { listId -> navController.navigate("task-detail/$listId") },
+                        onOpenTask = { task -> navController.navigate("task-detail/${task.listId}?taskUid=${task.uid}") },
+                    )
+                } else {
+                    val mainViewModel: MainViewModel = viewModel(
+                        factory = MainViewModelFactory(container),
+                    )
+                    MainScreen(
+                        state = mainViewModel.state.collectAsState().value,
+                        shareState = mainViewModel.shareState.collectAsState().value,
+                        lists = mainViewModel.lists.collectAsState().value,
+                        openTaskCounts = mainViewModel.openTaskCounts.collectAsState().value,
+                        accountName = credentials?.displayName?.takeIf(String::isNotBlank) ?: credentials?.loginName.orEmpty(),
+                        accountUrl = credentials?.serverUrl.orEmpty(),
+                        onSync = mainViewModel::sync,
+                        onOpenSearch = { navController.navigate(SEARCH) },
+                        onOpenSettings = { navController.navigate(SETTINGS) },
+                        onAddAccount = { navController.navigate(LOGIN) },
+                        onManageAccounts = { navController.navigate(ACCOUNTS) },
+                        onOpenList = { list -> navController.navigate("task-list/${list.listId}") },
+                        onOpenSmartView = { filter -> navController.navigate("smart-view/${filter.name}") },
+                        onCreateList = mainViewModel::createList,
+                        onRenameList = mainViewModel::renameList,
+                        onSetListColor = mainViewModel::setListColor,
+                        onMoveList = mainViewModel::moveList,
+                        onDeleteList = mainViewModel::deleteList,
+                        onSetListOrder = mainViewModel::setListOrder,
+                        onShareList = mainViewModel::loadShares,
+                        onSearchPrincipals = mainViewModel::searchPrincipals,
+                        onShare = mainViewModel::shareList,
+                        onUnshare = mainViewModel::unshareList,
+                    )
+                }
             }
             composable(SEARCH) {
                 val searchViewModel: SearchViewModel = viewModel(factory = SearchViewModelFactory(container.database.taskDao()))

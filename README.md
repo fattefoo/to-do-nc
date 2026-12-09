@@ -13,6 +13,7 @@ to-dos over CalDAV (`VTODO`) and keeps working when the network is unavailable.
 - File attachments stored in Nextcloud Files and referenced as `ATTACH` in VTODO
 - List sharing and member information
 - A configurable home-screen widget that opens a selected writable task list
+- Two-pane tablet layout with a persistent last-used list (default: My Day)
 - Light, dark and dynamic color themes
 - English, German, Portuguese, French and Spanish UI
 

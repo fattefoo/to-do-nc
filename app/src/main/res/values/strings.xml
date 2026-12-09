@@ -6,4 +6,6 @@
     <string name="notification_due_now">Due now</string>
     <string name="scoped_list_widget_label">List shortcut</string>
     <string name="scoped_list_widget_description">Opens a selected list.</string>
+    <string name="login_browser_title">Nextcloud sign-in</string>
+    <string name="login_browser_close">Close</string>
 </resources>

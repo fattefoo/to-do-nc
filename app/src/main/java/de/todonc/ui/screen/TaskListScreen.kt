@@ -178,6 +178,8 @@ internal fun SwipeDeleteRevealBackground(
 fun TaskListScreen(
     state: TaskListUiState,
     onBack: () -> Unit,
+    showBack: Boolean = true,
+    showAddFab: Boolean = true,
     onCreateTask: (String) -> Unit,
     onOpenTask: (Task) -> Unit,
     onComplete: (Task, Boolean) -> Unit,
@@ -290,6 +292,7 @@ fun TaskListScreen(
                     menuOpen = listMenu,
                     onMenuOpen = { listMenu = it },
                     onBack = onBack,
+                    showBack = showBack,
                     onMembers = { membersSheet = true },
                     onRename = { renamedListName = list?.name.orEmpty(); renameListDialog = true },
                     onSort = { listMenu = false; sortSheet = true },
@@ -310,7 +313,7 @@ fun TaskListScreen(
             }
         },
         floatingActionButton = {
-            if (!composerOpen && (canWriteList || (list == null && state.lists.any { !it.readOnly }))) {
+            if (showAddFab && !composerOpen && (canWriteList || (list == null && state.lists.any { !it.readOnly }))) {
                 AddTaskFab(
                     onClick = { composerOpen = true },
                 )
@@ -593,7 +596,7 @@ private fun AddTaskFab(onClick: () -> Unit) {
 }
 
 @Composable
-private fun QuickAddTaskComposer(
+internal fun QuickAddTaskComposer(
     onDismiss: () -> Unit,
     onAdd: suspend (String, Due?, Reminder?, String?) -> Boolean,
     modifier: Modifier = Modifier,
@@ -703,6 +706,7 @@ private fun ListHeader(
     menuOpen: Boolean,
     onMenuOpen: (Boolean) -> Unit,
     onBack: () -> Unit,
+    showBack: Boolean = true,
     onMembers: () -> Unit,
     onRename: () -> Unit,
     onSort: () -> Unit,
@@ -715,7 +719,11 @@ private fun ListHeader(
             Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 56.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-                IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = t("Zurück")) }
+                if (showBack) {
+                    IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = t("Zurück")) }
+                } else {
+                    Spacer(Modifier.width(12.dp))
+                }
                 val titleColor = color?.let { hex ->
                     runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrNull()
                 } ?: MaterialTheme.colorScheme.onSurface

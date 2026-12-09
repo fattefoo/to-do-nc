@@ -6,4 +6,6 @@
     <string name="notification_due_now">Vence agora</string>
     <string name="scoped_list_widget_label">Atalho para lista</string>
     <string name="scoped_list_widget_description">Abre uma lista selecionada.</string>
+    <string name="login_browser_title">Início de sessão Nextcloud</string>
+    <string name="login_browser_close">Fechar</string>
 </resources>
