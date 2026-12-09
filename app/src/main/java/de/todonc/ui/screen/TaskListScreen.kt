@@ -389,11 +389,13 @@ fun TaskListScreen(
                         }
                         if (completedExpanded) {
                             itemsIndexed(sortedCompleted, key = { _, task -> "done-${task.uid}" }) { index, task ->
-                                val taskCanWrite = state.lists.firstOrNull { it.listId == task.listId }?.readOnly != true
-                                TaskRow(
+                                val taskCanWrite = state.lists.firstOrNull { it.listId == task.listId }
+                                    ?.let { !it.readOnly && !it.isMyDay } == true
+                                TaskRowWithOptionalSwipe(
                                     task = task,
                                     selected = task.uid in selected,
                                     canWrite = taskCanWrite,
+                                    canSwipe = taskCanWrite,
                                     stepCount = state.stepCounts[task.uid] ?: 0,
                                     stepCompletedCount = state.stepCompletedCounts[task.uid] ?: 0,
                                     position = index,
@@ -405,6 +407,9 @@ fun TaskListScreen(
                                     onLongClick = { selected = setOf(task.uid) },
                                     onComplete = { onComplete(task, !task.isCompleted) },
                                     onToggleImportant = { if (taskCanWrite) onToggleImportant(task) },
+                                    onDelete = { onDelete(task); deleteGeneration++ },
+                                    deleteGeneration = deleteGeneration,
+                                    onShowUndoSnackbar = ::showUndoSnackbar,
                                 )
                             }
                         }

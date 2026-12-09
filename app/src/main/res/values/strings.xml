@@ -1,13 +1,9 @@
 <resources>
     <string name="app_name">To Do NC</string>
-    <string name="task_widget_label">Tasks</string>
-    <string name="task_widget_description">Shows the next open tasks from your lists.</string>
-    <string name="task_widget_title">Tasks</string>
-    <string name="task_widget_empty">No open tasks</string>
     <string name="notification_channel_reminders">Reminders</string>
     <string name="notification_fallback_task">Task</string>
     <string name="notification_due">Due: %1$s</string>
     <string name="notification_due_now">Due now</string>
-    <string name="scoped_list_widget_label">List / My Day</string>
-    <string name="scoped_list_widget_description">Show one list or My Day.</string>
+    <string name="scoped_list_widget_label">List shortcut</string>
+    <string name="scoped_list_widget_description">Opens a selected list.</string>
 </resources>

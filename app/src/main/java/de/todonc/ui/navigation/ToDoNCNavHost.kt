@@ -80,7 +80,7 @@ fun ToDoNCNavHost(container: AppContainer, widgetTarget: WidgetTarget? = null) {
         if (credentials == null || target == handledWidgetTarget) return@LaunchedEffect
         handledWidgetTarget = target
         val route = when {
-            target.listId == de.todonc.widget.WidgetData.MY_DAY_SCOPE -> "smart-view/${TaskViewFilter.MY_DAY.name}"
+            target.listId == "__my_day__" -> "smart-view/${TaskViewFilter.MY_DAY.name}"
             target.taskUid != null -> "task-detail/${Uri.encode(target.listId)}?taskUid=${Uri.encode(target.taskUid)}"
             else -> "task-list/${Uri.encode(target.listId)}"
         }

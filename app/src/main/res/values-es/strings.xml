@@ -1,13 +1,9 @@
 <resources>
     <string name="app_name">To Do NC</string>
-    <string name="task_widget_label">Tareas</string>
-    <string name="task_widget_description">Muestra las próximas tareas pendientes de tus listas.</string>
-    <string name="task_widget_title">Tareas</string>
-    <string name="task_widget_empty">No hay tareas pendientes</string>
     <string name="notification_channel_reminders">Recordatorios</string>
     <string name="notification_fallback_task">Tarea</string>
     <string name="notification_due">Vence: %1$s</string>
     <string name="notification_due_now">Vence ahora</string>
-    <string name="scoped_list_widget_label">Lista / Mi día</string>
-    <string name="scoped_list_widget_description">Muestra una lista o Mi día.</string>
+    <string name="scoped_list_widget_label">Acceso directo a una lista</string>
+    <string name="scoped_list_widget_description">Abre una lista seleccionada.</string>
 </resources>

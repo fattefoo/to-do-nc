@@ -428,7 +428,7 @@ class TaskScreensTest {
     }
 
     @Test
-    fun completedAndReadOnlyTasksDoNotHaveDeleteSwipe() {
+    fun completedTasksHaveDeleteSwipeButReadOnlyTasksDoNot() {
         val readOnly = TaskList("readonly", "/readonly/", "Geteilt", "#3366FF", 0, readOnly = true)
         val readOnlyTask = Task(uid = "readonly-task", listId = readOnly.listId, title = "Nur lesen")
         val completedTask = Task(uid = "completed-task", listId = "editable", title = "Erledigt", status = TaskStatus.COMPLETED)
@@ -446,7 +446,7 @@ class TaskScreensTest {
         }
 
         composeRule.onNodeWithTag("swipe-task-readonly-task").assertDoesNotExist()
-        composeRule.onNodeWithTag("swipe-task-completed-task").assertDoesNotExist()
+        composeRule.onNodeWithTag("swipe-task-completed-task").assertExists()
         composeRule.onNodeWithTag("task-row-readonly-task-position-0").assertIsDisplayed()
         composeRule.onNodeWithTag("task-row-completed-task-position-0").assertIsDisplayed()
     }

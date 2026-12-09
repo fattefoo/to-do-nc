@@ -1,6 +1,7 @@
 package de.todonc.widget
 
 import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -41,7 +42,10 @@ import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.lifecycle.lifecycleScope
 import de.todonc.ToDoNCApp
 import de.todonc.ui.theme.ToDoNCTheme
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -85,6 +89,21 @@ class ScopedListWidgetConfigureActivity : ComponentActivity() {
                     Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId),
                 )
                 finish()
+                sendBroadcast(
+                    Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE).apply {
+                        component = ComponentName(
+                            this@ScopedListWidgetConfigureActivity,
+                            ScopedListWidgetReceiver::class.java,
+                        )
+                        putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, intArrayOf(appWidgetId))
+                    },
+                )
+                // The configuration activity is leaving; give Glance a fresh process-independent
+                // refresh tick so the newly selected scope is visible immediately.
+                CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                    delay(800)
+                    WidgetUpdater.update(applicationContext)
+                }
             } catch (_: Exception) {
                 finish()
             }
@@ -141,7 +160,7 @@ private fun ScopedWidgetConfigScreen(
                                     .background(parseColor(option.color), CircleShape),
                             ) {}
                             Text(
-                                if (option.isMyDay) "Mein Tag" else option.name,
+                                option.name,
                                 style = MaterialTheme.typography.bodyLarge,
                             )
                         }
