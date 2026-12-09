@@ -12,4 +12,6 @@
     <string name="notification_fallback_task">Tâche</string>
     <string name="notification_due">Échéance : %1$s</string>
     <string name="notification_due_now">À faire maintenant</string>
+    <string name="scoped_list_widget_label">Liste / Ma journée</string>
+    <string name="scoped_list_widget_description">Affiche une liste ou Ma journée.</string>
 </resources>

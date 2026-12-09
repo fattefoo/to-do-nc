@@ -12,4 +12,6 @@
     <string name="notification_fallback_task">Aufgabe</string>
     <string name="notification_due">Fällig: %1$s</string>
     <string name="notification_due_now">Jetzt fällig</string>
+    <string name="scoped_list_widget_label">Liste / Mein Tag</string>
+    <string name="scoped_list_widget_description">Zeigt eine Liste oder Mein Tag.</string>
 </resources>

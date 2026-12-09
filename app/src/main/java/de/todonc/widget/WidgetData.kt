@@ -22,11 +22,26 @@ data class WidgetList(
     val depth: Int,
 )
 
+data class WidgetScopeOption(
+    val scopeId: String,
+    val name: String,
+    val color: String,
+    val isMyDay: Boolean = false,
+    val readOnly: Boolean = false,
+)
+
+data class ScopedWidgetData(
+    val title: String,
+    val tasks: List<WidgetTask>,
+    val listName: String? = null,
+)
+
 data class WidgetData(
     val tasks: List<WidgetTask>,
     val lists: List<WidgetList>,
 ) {
     companion object {
+        const val MY_DAY_SCOPE = "__my_day__"
         private const val TASK_LIMIT = 5
         private const val LIST_LIMIT = 6
 
@@ -41,14 +56,7 @@ data class WidgetData(
                     task.status != TaskStatus.CANCELLED
             }
 
-            val widgetTasks = openTasks
-                .sortedWith(
-                    compareBy<Task>(
-                        { task -> task.due?.asSortDateTime() ?: LocalDateTime.MAX },
-                        Task::sortOrder,
-                        Task::uid,
-                    ),
-                )
+            val widgetTasks = sortOpenTasks(openTasks)
                 .take(TASK_LIMIT)
                 .map { task ->
                     WidgetTask(task.uid, task.title, visibleById.getValue(task.listId).name, task.due)
@@ -67,6 +75,67 @@ data class WidgetData(
 
             return WidgetData(widgetTasks, widgetLists)
         }
+
+        /** Lists that can be selected for a scoped widget, plus the My Day pseudo-list. */
+        fun scopeOptions(lists: List<TaskList>): List<WidgetScopeOption> {
+            val normal = lists.filterNot(TaskList::isMyDay)
+                .filter { it.listId.isNotBlank() }
+                .sortedWith(compareBy({ it.order }, { it.name.lowercase() }))
+                .map {
+                    WidgetScopeOption(
+                        scopeId = it.listId,
+                        name = it.name,
+                        color = it.color,
+                        readOnly = it.readOnly,
+                    )
+                }
+            return listOf(
+                WidgetScopeOption(MY_DAY_SCOPE, "Mein Tag", "#6D28D9", isMyDay = true),
+            ) + normal
+        }
+
+        fun projectScope(
+            tasks: List<Task>,
+            lists: List<TaskList>,
+            scopeId: String?,
+            myDayTaskUids: Set<String> = emptySet(),
+        ): ScopedWidgetData {
+            val byList = lists.associateBy(TaskList::listId)
+            if (scopeId == MY_DAY_SCOPE) {
+                val selected = tasks.filter { task ->
+                    task.uid in myDayTaskUids &&
+                        task.parentTaskId == null &&
+                        task.status != TaskStatus.COMPLETED &&
+                        task.status != TaskStatus.CANCELLED
+                }
+                val widgetTasks = sortOpenTasks(selected)
+                    .take(TASK_LIMIT)
+                    .map { task ->
+                        WidgetTask(task.uid, task.title, byList[task.listId]?.name.orEmpty(), task.due)
+                    }
+                return ScopedWidgetData("Mein Tag", widgetTasks)
+            }
+
+            val list = scopeId?.let(byList::get) ?: return ScopedWidgetData("", emptyList())
+            val selected = tasks.filter { task ->
+                task.listId == list.listId &&
+                    task.parentTaskId == null &&
+                    task.status != TaskStatus.COMPLETED &&
+                    task.status != TaskStatus.CANCELLED
+            }
+            val widgetTasks = sortOpenTasks(selected)
+                .take(TASK_LIMIT)
+                .map { task -> WidgetTask(task.uid, task.title, list.name, task.due) }
+            return ScopedWidgetData(list.name, widgetTasks, list.name)
+        }
+
+        private fun sortOpenTasks(tasks: List<Task>): List<Task> = tasks.sortedWith(
+            compareBy<Task>(
+                { task -> task.due?.asSortDateTime() ?: LocalDateTime.MAX },
+                Task::sortOrder,
+                Task::uid,
+            ),
+        )
 
         private fun Due.asSortDateTime(): LocalDateTime = when (this) {
             is Due.AllDay -> date.atStartOfDay()

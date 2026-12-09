@@ -12,4 +12,6 @@
     <string name="notification_fallback_task">Task</string>
     <string name="notification_due">Due: %1$s</string>
     <string name="notification_due_now">Due now</string>
+    <string name="scoped_list_widget_label">List / My Day</string>
+    <string name="scoped_list_widget_description">Show one list or My Day.</string>
 </resources>

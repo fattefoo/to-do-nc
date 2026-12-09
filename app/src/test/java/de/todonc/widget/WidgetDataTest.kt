@@ -61,6 +61,60 @@ class WidgetDataTest {
         assertEquals(emptyList<WidgetList>(), result.lists)
     }
 
+    @Test
+    fun scopeOptionsPutMyDayFirstAndIncludeReadOnlyLists() {
+        val options = WidgetData.scopeOptions(
+            listOf(
+                list("readonly", readOnly = true, order = 1),
+                list("write", order = 2),
+                list("myday", myDay = true, order = 0),
+            ),
+        )
+
+        assertEquals(listOf("__my_day__", "readonly", "write"), options.map { it.scopeId })
+        assertEquals(true, options.first().isMyDay)
+        assertEquals(true, options[1].readOnly)
+    }
+
+    @Test
+    fun scopedListProjectionOnlyContainsThatListAndOpenParentTasks() {
+        val lists = listOf(list("one"), list("two"))
+        val tasks = listOf(
+            Task("a", "one", "A", due = Due.AllDay(LocalDate.parse("2026-12-10"))),
+            Task("b", "two", "B"),
+            Task("child", "one", "Child", parentTaskId = "a"),
+            Task("done", "one", "Done", status = TaskStatus.COMPLETED),
+            Task("c", "one", "C", sortOrder = 1),
+        )
+
+        val result = WidgetData.projectScope(tasks, lists, "one")
+
+        assertEquals("one", result.title)
+        assertEquals(listOf("a", "c"), result.tasks.map { it.uid })
+    }
+
+    @Test
+    fun myDayProjectionUsesEntryUidsAndSkipsCompletedEntries() {
+        val lists = listOf(list("one"), list("two"), list("myday", myDay = true))
+        val tasks = listOf(
+            Task("a", "one", "A"),
+            Task("b", "two", "B"),
+            Task("done", "one", "Done", status = TaskStatus.COMPLETED),
+            Task("other", "two", "Other"),
+        )
+
+        val result = WidgetData.projectScope(
+            tasks = tasks,
+            lists = lists,
+            scopeId = WidgetData.MY_DAY_SCOPE,
+            myDayTaskUids = setOf("a", "b", "done"),
+        )
+
+        assertEquals("Mein Tag", result.title)
+        assertEquals(listOf("a", "b"), result.tasks.map { it.uid })
+        assertEquals(listOf("one", "two"), result.tasks.map { it.listName })
+    }
+
     private fun list(
         id: String,
         order: Int = 0,

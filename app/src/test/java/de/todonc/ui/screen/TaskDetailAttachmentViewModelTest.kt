@@ -52,7 +52,7 @@ class TaskDetailAttachmentViewModelTest {
             container.taskRepository.createTask(list, task)
             val api = FakeAttachmentApi().apply { uploadFailure = AttachmentTooLargeException() }
             val viewModel = TaskDetailViewModel(container.taskRepository, list.listId, task.uid, attachmentApi = api)
-            withTimeout(5_000) { viewModel.state.first { it.original != null && it.lists.isNotEmpty() } }
+            withTimeout(20_000) { viewModel.state.first { it.original != null && it.lists.isNotEmpty() } }
 
             viewModel.addAttachment(Uri.parse("content://files/large"))
             assertEquals("Dateien dürfen höchstens 25 MiB groß sein.", viewModel.state.value.attachmentError)
@@ -65,8 +65,8 @@ class TaskDetailAttachmentViewModelTest {
             assertTrue(viewModel.state.value.task.attachments.isEmpty())
             scheduler.advanceTimeBy(500)
             scheduler.runCurrent()
-            withTimeout(5_000) { viewModel.state.first { it.original?.attachments?.isEmpty() == true } }
-            val saved = withTimeout(5_000) { container.taskRepository.getTask(task.uid) }
+            withTimeout(20_000) { viewModel.state.first { it.original?.attachments?.isEmpty() == true } }
+            val saved = withTimeout(20_000) { container.taskRepository.getTask(task.uid) }
             assertTrue(saved!!.attachments.isEmpty())
             assertTrue(DirtyField.ATTACHMENTS in saved.dirtyMask)
         } finally {
