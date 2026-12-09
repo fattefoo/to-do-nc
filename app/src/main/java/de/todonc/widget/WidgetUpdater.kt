@@ -14,13 +14,6 @@ object WidgetUpdater {
             // A widget rendering issue must not prevent startup or a successful sync.
         }
         try {
-            ListWidget().updateAll(context)
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            // The other widget can still be refreshed independently.
-        }
-        try {
             ScopedListWidget().updateAll(context)
         } catch (cancelled: CancellationException) {
             throw cancelled

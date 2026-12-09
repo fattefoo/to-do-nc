@@ -49,6 +49,17 @@ class LoginFlowClientTest {
     }
 
     @Test
+    fun startRetriesTransientServerErrors() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(503))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""
+            {"poll":{"token":"poll-secret","endpoint":"${server.url("login/v2/poll")}"},"login":"${server.url("login/v2/flow/abc")}"}
+        """.trimIndent()))
+        val flow = client.start(server.url("/"))
+        assertEquals("poll-secret", flow.pollToken)
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test
     fun rejectsLoginUrlsOnAnotherOrigin() = runBlocking {
         server.enqueue(MockResponse().setResponseCode(200).setBody("""
             {"poll":{"token":"t","endpoint":"${server.url("poll")}"},"login":"https://example.org/login"}

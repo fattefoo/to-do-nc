@@ -175,7 +175,16 @@ class SessionManager(
     private val profileApi = ProfileApi(httpClient)
 
     suspend fun credentialsWithProfile(credentials: AccountCredentials): AccountCredentials =
-        profileApi.fetchDisplayName(credentials)?.let { credentials.copy(displayName = it) } ?: credentials
+        try {
+            profileApi.fetchDisplayName(credentials)
+                ?.let { credentials.copy(displayName = it) }
+                ?: credentials
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Profile data is optional; a transient failure must not abort a completed login.
+            credentials
+        }
 
     suspend fun refreshProfile() {
         val current = mutableCredentials.value ?: return

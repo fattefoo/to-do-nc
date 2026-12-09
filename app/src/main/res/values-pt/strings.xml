@@ -4,10 +4,6 @@
     <string name="task_widget_description">Mostra as próximas tarefas pendentes das tuas listas.</string>
     <string name="task_widget_title">Tarefas</string>
     <string name="task_widget_empty">Sem tarefas pendentes</string>
-    <string name="list_widget_label">Listas</string>
-    <string name="list_widget_description">Mostra as tuas listas e o número de tarefas pendentes.</string>
-    <string name="list_widget_title">Listas</string>
-    <string name="list_widget_empty">Sem listas</string>
     <string name="notification_channel_reminders">Lembretes</string>
     <string name="notification_fallback_task">Tarefa</string>
     <string name="notification_due">Prazo: %1$s</string>

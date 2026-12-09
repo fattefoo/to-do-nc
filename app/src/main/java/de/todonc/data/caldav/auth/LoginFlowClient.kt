@@ -1,6 +1,7 @@
 package de.todonc.data.caldav.auth
 
 import de.todonc.data.security.AccountCredentials
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -40,13 +41,31 @@ class LoginFlowClient(http: OkHttpClient) {
 
     suspend fun start(baseUrl: HttpUrl): LoginFlow {
         requireSecureOrLoopback(baseUrl)
+        var lastFailure: java.io.IOException? = null
+        repeat(START_RETRIES) { attempt ->
+            try {
+                return startOnce(baseUrl)
+            } catch (failure: java.io.IOException) {
+                lastFailure = failure
+                if (attempt < START_RETRIES - 1) delay(START_RETRY_DELAY_MILLIS * (attempt + 1L))
+            }
+        }
+        throw lastFailure ?: IOException("Login Flow start failed")
+    }
+
+    private suspend fun startOnce(baseUrl: HttpUrl): LoginFlow {
         val endpoint = baseUrl.newBuilder().addPathSegments("index.php/login/v2").build()
         val response = execute(http.newCall(
             Request.Builder().url(endpoint).header("Accept", "application/json")
                 .post("{}".toRequestBody(JSON)).build(),
         ))
         response.use {
-            require(it.code == 200) { "Login Flow start failed with HTTP ${it.code}" }
+            if (it.code != 200) {
+                if (it.code == 429 || it.code >= 500) {
+                    throw IOException("Login Flow start failed with HTTP ${it.code}")
+                }
+                require(false) { "Login Flow start failed with HTTP ${it.code}" }
+            }
             val json = Json.parseToJsonElement(it.body.string()).jsonObject
             val poll = json.getValue("poll").jsonObject
             val flow = LoginFlow(
@@ -119,5 +138,7 @@ class LoginFlowClient(http: OkHttpClient) {
 
     private companion object {
         val JSON = "application/json; charset=utf-8".toMediaType()
+        const val START_RETRIES = 3
+        const val START_RETRY_DELAY_MILLIS = 1_500L
     }
 }

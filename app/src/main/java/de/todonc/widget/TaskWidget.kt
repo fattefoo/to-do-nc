@@ -3,7 +3,10 @@ package de.todonc.widget
 import android.content.Context
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
+import androidx.glance.action.actionParametersOf
 import androidx.glance.action.actionStartActivity
+import androidx.glance.appwidget.CheckBox
+import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.provideContent
@@ -67,7 +70,12 @@ private fun TaskWidgetContent(data: WidgetData, context: Context, title: String,
         } else {
             data.tasks.take(5).forEach { task ->
                 Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                    Text("☐", style = TextStyle(fontSize = 16.sp))
+                    CheckBox(
+                        checked = false,
+                        onCheckedChange = actionRunCallback<CompleteTaskAction>(
+                            actionParametersOf(CompleteTaskAction.taskUidKey to task.uid),
+                        ),
+                    )
                     Column(modifier = GlanceModifier.padding(start = 8.dp)) {
                         Text(task.title, maxLines = 2, style = TextStyle(fontSize = 14.sp))
                         val detail = task.due?.let { "${task.listName} · ${it.widgetLabel(context)}" } ?: task.listName

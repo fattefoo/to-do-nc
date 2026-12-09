@@ -34,6 +34,7 @@ data class ScopedWidgetData(
     val title: String,
     val tasks: List<WidgetTask>,
     val listName: String? = null,
+    val canComplete: Boolean = true,
 )
 
 data class WidgetData(
@@ -113,7 +114,8 @@ data class WidgetData(
                     .map { task ->
                         WidgetTask(task.uid, task.title, byList[task.listId]?.name.orEmpty(), task.due)
                     }
-                return ScopedWidgetData("Mein Tag", widgetTasks)
+                val canComplete = selected.all { task -> byList[task.listId]?.readOnly == false }
+                return ScopedWidgetData("Mein Tag", widgetTasks, canComplete = canComplete)
             }
 
             val list = scopeId?.let(byList::get) ?: return ScopedWidgetData("", emptyList())
@@ -126,7 +128,7 @@ data class WidgetData(
             val widgetTasks = sortOpenTasks(selected)
                 .take(TASK_LIMIT)
                 .map { task -> WidgetTask(task.uid, task.title, list.name, task.due) }
-            return ScopedWidgetData(list.name, widgetTasks, list.name)
+            return ScopedWidgetData(list.name, widgetTasks, list.name, canComplete = !list.readOnly)
         }
 
         private fun sortOpenTasks(tasks: List<Task>): List<Task> = tasks.sortedWith(

@@ -91,6 +91,17 @@ class WidgetDataTest {
 
         assertEquals("one", result.title)
         assertEquals(listOf("a", "c"), result.tasks.map { it.uid })
+        assertEquals(true, result.canComplete)
+    }
+
+    @Test
+    fun scopedReadOnlyListCannotCompleteTasks() {
+        val lists = listOf(list("readonly", readOnly = true))
+        val tasks = listOf(Task("a", "readonly", "A"))
+
+        val result = WidgetData.projectScope(tasks, lists, "readonly")
+
+        assertEquals(false, result.canComplete)
     }
 
     @Test

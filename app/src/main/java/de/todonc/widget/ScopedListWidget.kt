@@ -8,8 +8,13 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
+import androidx.glance.appwidget.action.ActionCallback
+import androidx.glance.action.ActionParameters
+import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
 import androidx.glance.action.actionStartActivity
+import androidx.glance.appwidget.CheckBox
+import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.provideContent
@@ -29,10 +34,14 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import de.todonc.MainActivity
 import de.todonc.ToDoNCApp
+import de.todonc.data.sync.SyncScheduler
 import de.todonc.data.settings.SettingsStore
+import de.todonc.domain.model.DirtyField
 import de.todonc.domain.model.Due
+import de.todonc.domain.model.TaskStatus
 import de.todonc.ui.AppStrings
 import de.todonc.ui.resolveLanguage
+import java.time.Instant
 import java.time.format.DateTimeFormatter
 
 class ScopedListWidget : GlanceAppWidget() {
@@ -82,7 +91,16 @@ private fun ScopedListWidgetContent(data: ScopedWidgetData, context: Context) {
         } else {
             data.tasks.take(5).forEach { task ->
                 Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                    Text("☐", style = TextStyle(fontSize = 16.sp))
+                    if (data.canComplete) {
+                        CheckBox(
+                            checked = false,
+                            onCheckedChange = actionRunCallback<CompleteTaskAction>(
+                                actionParametersOf(CompleteTaskAction.taskUidKey to task.uid),
+                            ),
+                        )
+                    } else {
+                        Text("☐", style = TextStyle(fontSize = 16.sp))
+                    }
                     Column(modifier = GlanceModifier.padding(start = 8.dp)) {
                         Text(task.title, maxLines = 2, style = TextStyle(fontSize = 14.sp))
                         val detail = task.due?.let { "${task.listName} · ${it.widgetLabel(language)}" } ?: task.listName
@@ -94,6 +112,39 @@ private fun ScopedListWidgetContent(data: ScopedWidgetData, context: Context) {
                 Spacer(GlanceModifier.height(5.dp))
             }
         }
+    }
+}
+
+class CompleteTaskAction : ActionCallback {
+    override suspend fun onAction(
+        context: Context,
+        glanceId: GlanceId,
+        parameters: ActionParameters,
+    ) {
+        val uid = parameters[taskUidKey] ?: return
+        val container = (context.applicationContext as ToDoNCApp).container
+        val task = container.taskRepository.getTask(uid) ?: return
+        try {
+            container.taskRepository.updateTask(
+                task.copy(
+                    status = TaskStatus.COMPLETED,
+                    completedAt = Instant.now(),
+                    percentComplete = 100,
+                ),
+                setOf(DirtyField.STATUS, DirtyField.COMPLETED_AT, DirtyField.PERCENT_COMPLETE),
+            )
+            SyncScheduler.enqueueOneTime(context)
+            ScopedListWidget().update(context, glanceId)
+            WidgetUpdater.update(context)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // A read-only list or a transient database error must not crash the widget.
+        }
+    }
+
+    companion object {
+        val taskUidKey = ActionParameters.Key<String>("task_uid")
     }
 }
 
