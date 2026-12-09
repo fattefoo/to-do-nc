@@ -73,8 +73,11 @@ fun ToDoNCNavHost(container: AppContainer) {
                     factory = LoginViewModelFactory(container.sessionManager),
                 )
                 val context = LocalContext.current
+                val settings by container.settingsStore.settings.collectAsState()
                 LoginScreen(
                     state = loginViewModel.state.collectAsState().value,
+                    language = settings.language,
+                    onLanguageChange = container.settingsStore::setLanguage,
                     onConnect = { serverUrl ->
                         loginViewModel.connect(serverUrl) { url ->
                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))

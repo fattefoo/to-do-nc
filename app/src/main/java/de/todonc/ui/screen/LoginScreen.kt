@@ -3,6 +3,7 @@ package de.todonc.ui.screen
 import android.util.Log
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,6 +16,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.TextButton
 import de.todonc.ui.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,6 +37,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import de.todonc.SessionManager
+import de.todonc.data.settings.AppLanguage
 import de.todonc.data.caldav.auth.LoginPollResult
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -169,6 +172,8 @@ class LoginViewModelFactory(private val sessionManager: SessionManager) : ViewMo
 fun LoginScreen(
     state: LoginUiState = LoginUiState(),
     onConnect: (String) -> Unit,
+    language: AppLanguage = AppLanguage.SYSTEM,
+    onLanguageChange: (AppLanguage) -> Unit = {},
 ) {
     var serverAddress by rememberSaveable { mutableStateOf("") }
     val surfaceDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
@@ -241,6 +246,17 @@ fun LoginScreen(
         state.message?.let { message ->
             Spacer(Modifier.height(16.dp))
             Text(message, color = if (state.isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(
+                onClick = { onLanguageChange(AppLanguage.GERMAN) },
+                enabled = language != AppLanguage.GERMAN,
+            ) { Text("Deutsch") }
+            TextButton(
+                onClick = { onLanguageChange(AppLanguage.ENGLISH) },
+                enabled = language != AppLanguage.ENGLISH,
+            ) { Text("English") }
         }
     }
 }
