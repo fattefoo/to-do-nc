@@ -4,8 +4,6 @@ import android.content.Context
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.appwidget.action.ActionCallback
@@ -15,10 +13,11 @@ import androidx.glance.action.clickable
 import androidx.glance.action.actionStartActivity
 import androidx.glance.appwidget.CheckBox
 import androidx.glance.appwidget.action.actionRunCallback
+import androidx.glance.appwidget.AppWidgetId
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.provideContent
-import androidx.glance.appwidget.state.getAppWidgetState
+import androidx.glance.appwidget.updateAll
 import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Column
@@ -28,7 +27,6 @@ import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
-import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
@@ -45,11 +43,9 @@ import java.time.Instant
 import java.time.format.DateTimeFormatter
 
 class ScopedListWidget : GlanceAppWidget() {
-    override val stateDefinition = PreferencesGlanceStateDefinition
-
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val prefs = getAppWidgetState<Preferences>(context, stateDefinition, id)
-        val scopeId = prefs[scopeKey]
+        val appWidgetId = (id as? AppWidgetId)?.appWidgetId
+        val scopeId = appWidgetId?.let { scope(context, it) }
         val database = (context.applicationContext as ToDoNCApp).container.database
         val data = WidgetRepository(database).loadScope(scopeId)
         provideContent {
@@ -58,7 +54,18 @@ class ScopedListWidget : GlanceAppWidget() {
     }
 
     companion object {
-        val scopeKey = stringPreferencesKey("scope_id")
+        private const val PREFS = "scoped_widget_state"
+        private fun key(appWidgetId: Int) = "scope_$appWidgetId"
+
+        fun scope(context: Context, appWidgetId: Int): String? =
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getString(key(appWidgetId), null)
+
+        fun setScope(context: Context, appWidgetId: Int, scopeId: String) {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putString(key(appWidgetId), scopeId)
+                .commit()
+        }
     }
 }
 
@@ -90,7 +97,10 @@ private fun ScopedListWidgetContent(data: ScopedWidgetData, context: Context) {
             )
         } else {
             data.tasks.take(5).forEach { task ->
-                Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                Row(
+                    modifier = GlanceModifier.fillMaxWidth().padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
                     if (data.canComplete) {
                         CheckBox(
                             checked = false,
@@ -109,7 +119,6 @@ private fun ScopedListWidgetContent(data: ScopedWidgetData, context: Context) {
                         }
                     }
                 }
-                Spacer(GlanceModifier.height(5.dp))
             }
         }
     }
@@ -134,8 +143,11 @@ class CompleteTaskAction : ActionCallback {
                 setOf(DirtyField.STATUS, DirtyField.COMPLETED_AT, DirtyField.PERCENT_COMPLETE),
             )
             SyncScheduler.enqueueOneTime(context)
-            ScopedListWidget().update(context, glanceId)
-            WidgetUpdater.update(context)
+            try {
+                ScopedListWidget().updateAll(context)
+            } catch (_: Exception) {
+                // A widget refresh failure must not revert the completed task.
+            }
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
         } catch (_: Exception) {

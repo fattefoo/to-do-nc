@@ -69,7 +69,10 @@ private fun TaskWidgetContent(data: WidgetData, context: Context, title: String,
             Text(emptyMessage, style = TextStyle(fontSize = 14.sp))
         } else {
             data.tasks.take(5).forEach { task ->
-                Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                Row(
+                    modifier = GlanceModifier.fillMaxWidth().padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
                     CheckBox(
                         checked = false,
                         onCheckedChange = actionRunCallback<CompleteTaskAction>(
@@ -82,7 +85,6 @@ private fun TaskWidgetContent(data: WidgetData, context: Context, title: String,
                         Text(detail, maxLines = 1, style = TextStyle(fontSize = 11.sp))
                     }
                 }
-                Spacer(GlanceModifier.height(5.dp))
             }
         }
     }

@@ -38,7 +38,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.glance.appwidget.GlanceAppWidgetManager
-import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.lifecycle.lifecycleScope
 import de.todonc.ToDoNCApp
 import de.todonc.ui.theme.ToDoNCTheme
@@ -72,17 +71,23 @@ class ScopedListWidgetConfigureActivity : ComponentActivity() {
 
     private fun saveScope(scopeId: String) {
         lifecycleScope.launch {
-            val manager = GlanceAppWidgetManager(this@ScopedListWidgetConfigureActivity)
-            val glanceId = manager.getGlanceIdBy(appWidgetId)
-            updateAppWidgetState(this@ScopedListWidgetConfigureActivity, glanceId) { prefs ->
-                prefs.toMutablePreferences().apply { this[ScopedListWidget.scopeKey] = scopeId }
+            try {
+                val manager = GlanceAppWidgetManager(this@ScopedListWidgetConfigureActivity)
+                val glanceId = manager.getGlanceIdBy(appWidgetId)
+                ScopedListWidget.setScope(
+                    this@ScopedListWidgetConfigureActivity,
+                    appWidgetId,
+                    scopeId,
+                )
+                ScopedListWidget().update(this@ScopedListWidgetConfigureActivity, glanceId)
+                setResult(
+                    RESULT_OK,
+                    Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId),
+                )
+                finish()
+            } catch (_: Exception) {
+                finish()
             }
-            ScopedListWidget().update(this@ScopedListWidgetConfigureActivity, glanceId)
-            setResult(
-                RESULT_OK,
-                Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId),
-            )
-            finish()
         }
     }
 }
