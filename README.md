@@ -14,7 +14,7 @@ to-dos over CalDAV (`VTODO`) and keeps working when the network is unavailable.
 - List sharing and member information
 - Home-screen widgets for tasks and lists
 - Light, dark and dynamic color themes
-- English and German UI
+- English, German, Portuguese, French and Spanish UI
 
 ## Requirements
 
@@ -51,15 +51,20 @@ app/src/test/    Unit and Robolectric tests
 ## Localization
 
 The screen code uses German source strings, and a translation boundary applies
-the English table at render time. The language can be changed in **Settings →
+the selected language at render time. The language can be changed in **Settings →
 Language**:
 
-- **System** — German on German systems, English otherwise
+- **System** — follows the device language (German, Portuguese, French, Spanish,
+  otherwise English)
 - **Deutsch**
 - **English**
+- **Português**
+- **Français**
+- **Español**
 
 Widget labels and notification strings are provided through Android resources
-(`values/` for English, `values-de/` for German).
+(`values/` for English, `values-de/`, `values-pt/`, `values-fr/` and
+`values-es/` for the other languages).
 
 ## Data and privacy
 

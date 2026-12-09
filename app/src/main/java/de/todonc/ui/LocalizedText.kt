@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.TextUnit
 
 /**
  * Material 3 text with the active UI language applied at the rendering boundary.
- * Screens keep their German source strings; English is selected in Settings.
+ * Screens keep their German source strings; the selected language is applied here.
  */
 @Composable
 fun Text(
@@ -41,9 +41,8 @@ fun Text(
     onTextLayout: ((TextLayoutResult) -> Unit)? = null,
     style: TextStyle = LocalTextStyle.current,
 ) {
-    val english = LocalEnglish.current
     MaterialText(
-        text = AppStrings.translate(text, english),
+        text = AppStrings.translate(text, LocalLanguage.current),
         modifier = modifier,
         color = color,
         autoSize = autoSize,
@@ -66,4 +65,4 @@ fun Text(
 
 /** Translate a non-Text UI string such as an accessibility description. */
 @Composable
-fun t(text: String): String = AppStrings.translate(text, LocalEnglish.current)
+fun t(text: String): String = AppStrings.translate(text, LocalLanguage.current)

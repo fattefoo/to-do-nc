@@ -34,8 +34,9 @@ class SettingsStoreTest {
     @Test
     fun languageChangeIsPersisted() {
         val store = SettingsStore(context)
-        store.setLanguage(AppLanguage.ENGLISH)
+        store.setLanguage(AppLanguage.PORTUGUESE)
 
-        assertEquals(AppLanguage.ENGLISH, SettingsStore(context).settings.value.language)
+        assertEquals(AppLanguage.PORTUGUESE, store.settings.value.language)
+        assertEquals(AppLanguage.PORTUGUESE, SettingsStore(context).settings.value.language)
     }
 }

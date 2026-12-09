@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
-enum class AppLanguage { SYSTEM, GERMAN, ENGLISH }
+enum class AppLanguage { SYSTEM, GERMAN, ENGLISH, PORTUGUESE, FRENCH, SPANISH }
 
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,

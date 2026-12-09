@@ -4,33 +4,69 @@ import androidx.compose.runtime.compositionLocalOf
 import de.todonc.data.settings.AppLanguage
 import java.util.Locale
 
-/** True when the active UI language is English. */
-val LocalEnglish = compositionLocalOf { false }
+val LocalLanguage = compositionLocalOf { AppLanguage.GERMAN }
 
-fun resolveEnglish(language: AppLanguage): Boolean = when (language) {
-    AppLanguage.ENGLISH -> true
-    AppLanguage.GERMAN -> false
-    AppLanguage.SYSTEM -> !Locale.getDefault().language.startsWith("de", ignoreCase = true)
+fun resolveLanguage(language: AppLanguage): AppLanguage = when (language) {
+    AppLanguage.SYSTEM -> when (Locale.getDefault().language.lowercase(Locale.ROOT)) {
+        "de" -> AppLanguage.GERMAN
+        "pt" -> AppLanguage.PORTUGUESE
+        "fr" -> AppLanguage.FRENCH
+        "es" -> AppLanguage.SPANISH
+        else -> AppLanguage.ENGLISH
+    }
+    else -> language
+}
+
+fun languageName(language: AppLanguage): String = when (language) {
+    AppLanguage.SYSTEM -> "System"
+    AppLanguage.GERMAN -> "Deutsch"
+    AppLanguage.ENGLISH -> "English"
+    AppLanguage.PORTUGUESE -> "Português"
+    AppLanguage.FRENCH -> "Français"
+    AppLanguage.SPANISH -> "Español"
 }
 
 /**
- * Lightweight two-language layer for the UI. German remains the source language of
- * the screen code; the English table is applied at the rendering boundary so every
- * user-visible label, dialog and snackbar can be translated without changing task
- * data or Calendar payloads.
+ * German remains the source language of the screen code; translations are applied at
+ * the rendering boundary without changing task data or Calendar payloads.
  */
 object AppStrings {
     @Volatile
-    var globalEnglish: Boolean = false
+    var globalLanguage: AppLanguage = AppLanguage.GERMAN
 
-    fun locale(): Locale = if (globalEnglish) Locale.ENGLISH else Locale.GERMAN
+    fun locale(language: AppLanguage = globalLanguage): Locale = when (language) {
+        AppLanguage.SYSTEM -> locale(resolveLanguage(language))
+        AppLanguage.GERMAN -> Locale.GERMAN
+        AppLanguage.ENGLISH -> Locale.ENGLISH
+        AppLanguage.PORTUGUESE -> Locale.forLanguageTag("pt")
+        AppLanguage.FRENCH -> Locale.FRENCH
+        AppLanguage.SPANISH -> Locale.forLanguageTag("es")
+    }
 
-    fun translate(text: String, english: Boolean = globalEnglish): String {
-        if (!english || text.isBlank()) return text
-        exact[text]?.let { return it }
-        for ((pattern, replacement) in patterns) {
-            if (pattern.matches(text)) return pattern.replace(text, replacement)
+    fun translate(text: String, language: AppLanguage = globalLanguage): String {
+        val resolved = if (language == AppLanguage.SYSTEM) resolveLanguage(language) else language
+        if (resolved == AppLanguage.GERMAN || text.isBlank()) return text
+        if (AppLanguage.entries.any { languageName(it) == text }) return text
+        if (resolved == AppLanguage.ENGLISH) return translateEnglish(text)
+        val table = when (resolved) {
+            AppLanguage.PORTUGUESE -> portuguese
+            AppLanguage.FRENCH -> french
+            AppLanguage.SPANISH -> spanish
+            else -> emptyMap()
         }
+        table[text]?.let { return it }
+        for ((pattern, replacements) in localizedPatterns) {
+            if (pattern.matches(text)) {
+                val replacement = replacements[resolved] ?: continue
+                return pattern.replace(text, replacement)
+            }
+        }
+        return exact[text] ?: text
+    }
+
+    private fun translateEnglish(text: String): String {
+        exact[text]?.let { return it }
+        for ((pattern, replacement) in patterns) if (pattern.matches(text)) return pattern.replace(text, replacement)
         return text
     }
 
@@ -302,6 +338,342 @@ object AppStrings {
         " · angenommen" to " · accepted",
         " · ausstehend" to " · pending",
         "Verbindung fehlgeschlagen; erneuter Versuch ausstehend" to "Connection failed; retry pending",
+    )
+
+    private val portugueseTranslations = mapOf(
+        "Abbrechen" to "Cancelar", "Absteigend sortieren" to "Ordenar por ordem decrescente", "Aktiv" to "Ativo",
+        "Alle abmelden" to "Terminar todas as sessões", "Alle Konten abmelden" to "Terminar sessão em todas as contas",
+        "Alle Konten abmelden?" to "Terminar sessão em todas as contas?", "Als Favorit markieren" to "Adicionar aos favoritos",
+        "Als offen markieren" to "Marcar como pendente", "Als unwichtig markieren" to "Marcar como não importante",
+        "Als wichtig markieren" to "Marcar como importante", "Anhänge und Widgets sind enthalten." to "Inclui anexos e widgets.",
+        "Anlegen" to "Criar", "Anmeldung erfolgreich." to "Sessão iniciada com sucesso.", "Anmeldung prüfen" to "Verificar início de sessão",
+        "Auch Unterlisten teilen" to "Partilhar também as sublistas", "Aufgabe" to "Tarefa", "Aufgabe gelöscht" to "Tarefa eliminada",
+        "Aufgabe hinzufügen" to "Adicionar tarefa", "Aufgabe löschen" to "Eliminar tarefa", "Aufgabe löschen?" to "Eliminar tarefa?",
+        "Aufgabe sortieren" to "Ordenar tarefa", "Aufgaben" to "Tarefas", "Aufgaben gelöscht" to "Tarefas eliminadas",
+        "Aufgaben suchen" to "Pesquisar tarefas", "Aufgabenbenachrichtigungen" to "Notificações de tarefas",
+        "Aufsteigend sortieren" to "Ordenar por ordem crescente", "Aus Mein Tag entfernen" to "Remover de O Meu Dia",
+        "Ausgewählt" to "Selecionado", "Auswahl aufheben" to "Limpar seleção", "Bearbeiten" to "Editar",
+        "Benachrichtigungen" to "Notificações", "Benachrichtigungen erlauben" to "Permitir notificações",
+        "Benutzer konnten nicht gesucht werden." to "Não foi possível pesquisar utilizadores.", "Benutzer nicht gefunden." to "Utilizador não encontrado.",
+        "Benutzerdefiniert" to "Personalizado", "Benutzerdefinierte Wiederholung" to "Repetição personalizada",
+        "Benutzersuche fehlgeschlagen." to "A pesquisa de utilizadores falhou.", "Bitte eine gültige Liste wählen." to "Escolhe uma lista válida.",
+        "Bitte einen Titel eingeben." to "Introduz um título.", "Bitte melde dich im Browser an …" to "Inicia sessão no navegador …",
+        "Bitte warten …" to "Aguarda …", "Composer schließen" to "Fechar compositor", "Darstellung" to "Aspeto",
+        "Datei hinzufügen" to "Adicionar ficheiro", "Datei konnte nicht geöffnet werden." to "Não foi possível abrir o ficheiro.",
+        "Datei konnte nicht hochgeladen werden." to "Não foi possível carregar o ficheiro.", "Datei wird verarbeitet …" to "A processar ficheiro …",
+        "Datum auswählen" to "Selecionar data", "Datum und Uhrzeit auswählen" to "Selecionar data e hora",
+        "Der Listenbaum ist ungültig." to "A estrutura das listas é inválida.", "Der Listenname darf nicht leer sein." to "O nome da lista não pode estar vazio.",
+        "Der Login ist abgelaufen. Bitte erneut versuchen." to "A sessão expirou. Tenta novamente.", "Der Titel ist zu lang." to "O título é demasiado longo.",
+        "Die Aufgabe wurde nicht gefunden." to "A tarefa não foi encontrada.", "Die Liste wurde nicht gefunden." to "A lista não foi encontrada.",
+        "Diese Liste ist schreibgeschützt." to "Esta lista é só de leitura.", "Du bist Mitglied dieser Liste." to "És membro desta lista.",
+        "Dunkel" to "Escuro", "Erlaubt" to "Permitido", "Nicht erlaubt" to "Não permitido", "Sprache" to "Idioma",
+        "Dynamische Farben" to "Cores dinâmicas", "Einladen" to "Convidar", "Einstellungen" to "Definições", "Entfernen" to "Remover",
+        "Erinnerung" to "Lembrete", "Erinnerung entfernen" to "Remover lembrete", "Erinnerung gesetzt" to "Lembrete definido",
+        "Erinnerungen" to "Lembretes", "Erledigen" to "Concluir", "Erledigt" to "Concluída", "Erledigte anzeigen" to "Mostrar concluídas",
+        "Erledigte ausblenden" to "Ocultar concluídas", "Erste Aufgabe anlegen" to "Criar primeira tarefa", "Farbe" to "Cor",
+        "Farbe ändern" to "Alterar cor", "Favorit entfernen" to "Remover dos favoritos", "Freigabe entfernen?" to "Remover partilha?",
+        "Freigabe entfernt" to "Partilha removida", "Freigabe erstellt" to "Partilha criada", "Freigabe fehlgeschlagen." to "A partilha falhou.",
+        "Freigaben" to "Partilhas", "Fälligkeit entfernen" to "Remover prazo", "Fälligkeitsdatum" to "Data limite",
+        "Fälligkeitsdatum hinzufügen" to "Adicionar data limite", "Für heute ist noch nichts geplant" to "Nada planeado para hoje",
+        "Geplant" to "Planeado", "Gespeicherte Konten" to "Contas guardadas", "Geteilt" to "Partilhado", "Hell" to "Claro",
+        "Heute" to "Hoje", "https:// wird automatisch ergänzt" to "https:// é adicionado automaticamente", "Jetzt fällig" to "Vence agora",
+        "Jetzt synchronisieren" to "Sincronizar agora", "Jährlich" to "Anualmente", "Kein Fälligkeitsdatum" to "Sem data limite",
+        "Kein Nextcloud-Konto angemeldet" to "Nenhuma conta Nextcloud iniciada", "Keine Benutzer gefunden" to "Nenhum utilizador encontrado",
+        "Keine Treffer" to "Sem resultados", "Keine offenen Aufgaben" to "Sem tarefas pendentes", "Konten" to "Contas",
+        "Konten verwalten" to "Gerir contas", "Konto entfernen?" to "Remover conta?", "Konto hinzufügen" to "Adicionar conta",
+        "Kopieren" to "Copiar", "Lesen" to "Ler", "Liste drucken" to "Imprimir lista", "Liste löschen" to "Eliminar lista",
+        "Liste löschen?" to "Eliminar lista?", "Liste umbenennen" to "Mudar nome da lista", "Liste verlassen" to "Sair da lista",
+        "Liste verschieben" to "Mover lista", "Listen" to "Listas", "Listenfarbe" to "Cor da lista", "Listenfarbe ändern" to "Alterar cor da lista",
+        "Listenmitglieder" to "Membros da lista", "Lizenz: Apache-2.0" to "Licença: Apache-2.0", "Löschen" to "Eliminar",
+        "Manuell" to "Manualmente", "Mein Tag" to "O Meu Dia", "Mir zugewiesen" to "Atribuídas a mim", "Mit Nextcloud verbinden" to "Ligar ao Nextcloud",
+        "Mitglied entfernen" to "Remover membro", "Monatlich" to "Mensalmente", "Morgen" to "Amanhã", "Name" to "Nome",
+        "Name suchen" to "Pesquisar nome", "Neue Aufgabe" to "Nova tarefa", "Neue Liste" to "Nova lista", "Noch keine Listen" to "Ainda sem listas",
+        "Noch nicht erledigt" to "Ainda não concluída", "Noch nicht geteilt" to "Ainda não partilhado", "Noch nicht synchronisiert" to "Ainda não sincronizado",
+        "Notiz" to "Nota", "Notiz hinzufügen" to "Adicionar nota", "Nächster Schritt" to "Passo seguinte", "Person suchen" to "Pesquisar pessoa",
+        "Rückgängig" to "Anular", "Schließen" to "Fechar", "Schritt hinzufügen" to "Adicionar passo", "Schritt löschen" to "Eliminar passo",
+        "Schritte" to "Passos", "Schrittoptionen" to "Opções do passo", "Sortieren" to "Ordenar", "Speichern" to "Guardar",
+        "Suche" to "Pesquisar", "Suche nach Aufgaben…" to "Pesquisar tarefas…", "Suche öffnen" to "Abrir pesquisa", "Synchronisierung" to "Sincronização",
+        "Synchronisierung fehlgeschlagen" to "Falha na sincronização", "Synchronisierung läuft …" to "A sincronizar …",
+        "Synchronisierung teilweise fehlgeschlagen" to "A sincronização falhou parcialmente", "Teilen" to "Partilhar", "Täglich" to "Diariamente",
+        "Umbenennen" to "Mudar nome", "Verbindung" to "Ligação", "Verschieben" to "Mover", "Weitere Aktionen" to "Mais ações",
+        "Weitere Optionen" to "Mais opções", "Weitere einladen" to "Convidar mais pessoas", "Wichtig" to "Importante", "Wichtigkeit" to "Importância",
+        "Wiederholen" to "Repetir", "Wiederholung entfernen" to "Remover repetição", "Wochentage" to "Dias da semana", "Wöchentlich" to "Semanalmente",
+        "Zu Mein Tag" to "Para O Meu Dia", "Zu Mein Tag hinzufügen" to "Adicionar a O Meu Dia", "Zum Synchronisieren ziehen" to "Puxa para sincronizar",
+        "Zurück" to "Voltar", "Zuweisen an" to "Atribuir a", "Zuweisung entfernen" to "Remover atribuição", "Über" to "Sobre", "Übernehmen" to "Aplicar",
+        "Deutsch" to "Deutsch", "Englisch" to "English",
+        "Alle gespeicherten Konten werden entfernt. Die Daten des aktiven Kontos auf diesem Gerät werden gelöscht." to "Todas as contas guardadas serão removidas. Os dados da conta ativa neste dispositivo serão eliminados.",
+        "Aufgabe konnte nicht angelegt werden. Bitte erneut versuchen." to "Não foi possível criar a tarefa. Tenta novamente.",
+        "Bitte eine Farbe im Format #RRGGBB eingeben." to "Introduz uma cor no formato #RRGGBB.",
+        "Bitte gib die Adresse deines Nextcloud-Servers ein, z. B. https://cloud.example.com." to "Introduz o endereço do teu servidor Nextcloud, por exemplo, https://cloud.example.com.",
+        "Bitte gib eine gültige HTTPS-Adresse ein, z. B. https://cloud.example.com." to "Introduz um endereço HTTPS válido, por exemplo, https://cloud.example.com.",
+        "Dateien dürfen höchstens 25 MiB groß sein." to "Os ficheiros podem ter no máximo 25 MiB.",
+        "Deine Nextcloud-Listen erscheinen hier nach der Synchronisierung." to "As tuas listas do Nextcloud aparecerão aqui após a sincronização.",
+        "Der Empfänger muss die Einladung in Nextcloud annehmen. Bis dahin ist keine Bearbeitung möglich." to "O destinatário tem de aceitar o convite no Nextcloud. Até lá, não é possível editar.",
+        "Die Aufgabe enthält ungültige Angaben." to "A tarefa contém dados inválidos.", "Die Aufgabe und ihre Schritte werden gelöscht." to "A tarefa e os respetivos passos serão eliminados.",
+        "Die Aufgaben und ihre Schritte werden gelöscht." to "As tarefas e os respetivos passos serão eliminados.", "Die Erinnerung liegt nach dem Fälligkeitstermin." to "O lembrete é posterior ao prazo.",
+        "Die Notizen sind zu lang." to "As notas são demasiado longas.", "Die Reihenfolge muss positiv sein." to "A ordem tem de ser positiva.", "Die übergeordnete Liste wurde nicht gefunden." to "A lista principal não foi encontrada.",
+        "Eine Liste kann nicht ihr eigener Elternknoten sein." to "Uma lista não pode ser o seu próprio elemento principal.",
+        "Eine Liste kann nicht unter einer schreibgeschützten Liste abgelegt werden." to "Não é possível colocar uma lista dentro de uma lista só de leitura.",
+        "Eine relative Erinnerung benötigt ein Fälligkeitsdatum." to "Um lembrete relativo requer uma data limite.",
+        "Erinnerungen können sich ohne exakte Alarme verzögern." to "Os lembretes podem atrasar-se sem alarmes exatos.", "Exakte Alarme" to "Alarmes exatos", "Exakte Alarme einstellen" to "Configurar alarmes exatos",
+        "Freigabe konnte nicht entfernt werden." to "Não foi possível remover a partilha.", "Freigaben konnten nicht geladen werden." to "Não foi possível carregar as partilhas.",
+        "Für diesen Dateityp ist keine App zum Öffnen verfügbar." to "Não existe uma aplicação para abrir este tipo de ficheiro.",
+        "Aufgabenbenachrichtigungen: Erlaubt" to "Notificações de tarefas: Permitidas", "Aufgabenbenachrichtigungen: Nicht erlaubt" to "Notificações de tarefas: Não permitidas",
+        "Exakte Alarme: Erlaubt" to "Alarmes exatos: Permitidos", "Exakte Alarme: Nicht erlaubt" to "Alarmes exatos: Não permitidos",
+        "In einer Nur-Lesen-Liste kann keine Unterliste angelegt werden." to "Não é possível criar uma sublista numa lista só de leitura.", "Intervall: alle 15 Minuten" to "Intervalo: a cada 15 minutos",
+        "Keine (oberste Ebene)" to "Nenhuma (nível superior)", "Keine beschreibbare Liste für die Aufgabe verfügbar." to "Não existe uma lista editável disponível para a tarefa.", "Keine beschreibbare Liste vorhanden." to "Não existe nenhuma lista editável.",
+        "Kontomenü schließen" to "Fechar menu da conta", "Kontomenü öffnen" to "Abrir menu da conta", "Liste konnte nicht verlassen werden." to "Não foi possível sair da lista.",
+        "Liste zum Kopieren" to "Lista de destino da cópia", "Liste zum Verschieben" to "Lista de destino da mudança", "Listenname, Farbe oder Reihenfolge sind ungültig." to "O nome, a cor ou a ordem da lista são inválidos.",
+        "Listenänderung fehlgeschlagen." to "Falha ao alterar a lista.", "Lokale Daten dieses Kontos werden gelöscht." to "Os dados locais desta conta serão eliminados.", "Mein Tag konnte nicht aktualisiert werden." to "Não foi possível atualizar O Meu Dia.",
+        "Melde dich mit deinem Nextcloud-Konto an. Das App-Passwort wird sicher auf diesem Gerät gespeichert." to "Inicia sessão com a tua conta Nextcloud. A palavra-passe da aplicação é guardada em segurança neste dispositivo.",
+        "Morgen 9:00" to "Amanhã às 9:00", "Netzwerkfehler. Prüfe die Verbindung und versuche es erneut." to "Erro de rede. Verifica a ligação e tenta novamente.", "Nextcloud CalDAV (VTODO)" to "Nextcloud CalDAV (VTODO)",
+        "Nextcloud begrenzt gerade Freigaben." to "O Nextcloud está a limitar as partilhas.", "Nextcloud erlaubt gerade keine neue Liste; später erneut versuchen." to "O Nextcloud não permite criar uma lista agora; tenta novamente mais tarde.",
+        "Nextcloud zeigt die vollständige Mitgliederliste nur dem Eigentümer." to "O Nextcloud só mostra a lista completa de membros ao proprietário.", "Nextcloud-Benutzer suchen" to "Pesquisar utilizadores do Nextcloud", "Nextcloud-Server" to "Servidor Nextcloud",
+        "Nur der Eigentümer darf teilen." to "Só o proprietário pode partilhar.",
+        "Nächste Woche" to "Na próxima semana", "Nächste Woche 9:00" to "Na próxima semana às 9:00", "Prüfe Serveradresse und Verbindung." to "Verifica o endereço do servidor e a ligação.",
+        "Sortiert nach Fälligkeitsdatum" to "Ordenado por data limite", "Sortiert nach Titel" to "Ordenado por título", "Sortiert nach Wichtigkeit" to "Ordenado por importância", "Sortierung entfernen" to "Remover ordenação",
+        "System" to "Sistema", "Titel A–Z" to "Título A–Z", "To Do NC" to "To Do NC",
+        "Verbindung fehlgeschlagen; erneuter Versuch ausstehend" to "Falha na ligação; nova tentativa pendente", "Verbindung wird vorbereitet …" to "A preparar ligação …", "Verschiebe oder lösche zuerst die Unterlisten." to "Move ou elimina primeiro as sublistas.",
+        "Verschieben würde einen Zyklus im Listenbaum erzeugen." to "Mover esta lista criaria um ciclo na estrutura.", "Von Mein Tag entfernen" to "Remover de O Meu Dia", "Zur Aufgabe höherstufen" to "Promover a tarefa", "Zur Fälligkeit" to "Para a data limite",
+        "5 Minuten vorher" to "5 minutos antes", "15 Minuten vorher" to "15 minutos antes", "1 Stunde vorher" to "1 hora antes", "● Bearbeiten" to "● Editar", "● Lesen" to "● Ler", " · angenommen" to " · aceite", " · ausstehend" to " · pendente"
+    )
+    private val frenchTranslations = mapOf(
+        "Abbrechen" to "Annuler", "Absteigend sortieren" to "Trier par ordre décroissant", "Aktiv" to "Actif",
+        "Alle abmelden" to "Déconnecter toutes les sessions", "Alle Konten abmelden" to "Déconnecter tous les comptes",
+        "Alle Konten abmelden?" to "Déconnecter tous les comptes ?", "Als Favorit markieren" to "Ajouter aux favoris",
+        "Als offen markieren" to "Marquer comme à faire", "Als unwichtig markieren" to "Marquer comme non prioritaire",
+        "Als wichtig markieren" to "Marquer comme prioritaire", "Anhänge und Widgets sind enthalten." to "Les pièces jointes et les widgets sont inclus.",
+        "Anlegen" to "Créer", "Anmeldung erfolgreich." to "Connexion réussie.", "Anmeldung prüfen" to "Vérifier la connexion",
+        "Auch Unterlisten teilen" to "Partager aussi les sous-listes", "Aufgabe" to "Tâche", "Aufgabe gelöscht" to "Tâche supprimée",
+        "Aufgabe hinzufügen" to "Ajouter une tâche", "Aufgabe löschen" to "Supprimer la tâche", "Aufgabe löschen?" to "Supprimer la tâche ?",
+        "Aufgabe sortieren" to "Trier la tâche", "Aufgaben" to "Tâches", "Aufgaben gelöscht" to "Tâches supprimées",
+        "Aufgaben suchen" to "Rechercher des tâches", "Aufgabenbenachrichtigungen" to "Notifications des tâches",
+        "Aufsteigend sortieren" to "Trier par ordre croissant", "Aus Mein Tag entfernen" to "Retirer de Ma journée",
+        "Ausgewählt" to "Sélectionné", "Auswahl aufheben" to "Effacer la sélection", "Bearbeiten" to "Modifier",
+        "Benachrichtigungen" to "Notifications", "Benachrichtigungen erlauben" to "Autoriser les notifications",
+        "Benutzer konnten nicht gesucht werden." to "Impossible de rechercher les utilisateurs.", "Benutzer nicht gefunden." to "Utilisateur introuvable.",
+        "Benutzerdefiniert" to "Personnalisé", "Benutzerdefinierte Wiederholung" to "Récurrence personnalisée",
+        "Benutzersuche fehlgeschlagen." to "Échec de la recherche d’utilisateurs.", "Bitte eine gültige Liste wählen." to "Choisissez une liste valide.",
+        "Bitte einen Titel eingeben." to "Saisissez un titre.", "Bitte melde dich im Browser an …" to "Connectez-vous dans le navigateur …",
+        "Bitte warten …" to "Veuillez patienter …", "Composer schließen" to "Fermer le compositeur", "Darstellung" to "Apparence",
+        "Datei hinzufügen" to "Ajouter un fichier", "Datei konnte nicht geöffnet werden." to "Impossible d’ouvrir le fichier.",
+        "Datei konnte nicht hochgeladen werden." to "Impossible d’importer le fichier.", "Datei wird verarbeitet …" to "Traitement du fichier …",
+        "Datum auswählen" to "Choisir une date", "Datum und Uhrzeit auswählen" to "Choisir une date et une heure",
+        "Der Listenbaum ist ungültig." to "L’arborescence des listes est invalide.", "Der Listenname darf nicht leer sein." to "Le nom de la liste ne peut pas être vide.",
+        "Der Login ist abgelaufen. Bitte erneut versuchen." to "La connexion a expiré. Réessayez.", "Der Titel ist zu lang." to "Le titre est trop long.",
+        "Die Aufgabe wurde nicht gefunden." to "Tâche introuvable.", "Die Liste wurde nicht gefunden." to "Liste introuvable.",
+        "Diese Liste ist schreibgeschützt." to "Cette liste est en lecture seule.", "Du bist Mitglied dieser Liste." to "Vous êtes membre de cette liste.",
+        "Dunkel" to "Sombre", "Erlaubt" to "Autorisé", "Nicht erlaubt" to "Non autorisé", "Sprache" to "Langue",
+        "Dynamische Farben" to "Couleurs dynamiques", "Einladen" to "Inviter", "Einstellungen" to "Paramètres", "Entfernen" to "Retirer",
+        "Erinnerung" to "Rappel", "Erinnerung entfernen" to "Supprimer le rappel", "Erinnerung gesetzt" to "Rappel défini",
+        "Erinnerungen" to "Rappels", "Erledigen" to "Terminer", "Erledigt" to "Terminée", "Erledigte anzeigen" to "Afficher les tâches terminées",
+        "Erledigte ausblenden" to "Masquer les tâches terminées", "Erste Aufgabe anlegen" to "Créer la première tâche", "Farbe" to "Couleur",
+        "Farbe ändern" to "Changer la couleur", "Favorit entfernen" to "Retirer des favoris", "Freigabe entfernen?" to "Supprimer le partage ?",
+        "Freigabe entfernt" to "Partage supprimé", "Freigabe erstellt" to "Partage créé", "Freigabe fehlgeschlagen." to "Échec du partage.",
+        "Freigaben" to "Partages", "Fälligkeit entfernen" to "Supprimer l’échéance", "Fälligkeitsdatum" to "Date d’échéance",
+        "Fälligkeitsdatum hinzufügen" to "Ajouter une échéance", "Für heute ist noch nichts geplant" to "Rien de prévu aujourd’hui",
+        "Geplant" to "Planifié", "Gespeicherte Konten" to "Comptes enregistrés", "Geteilt" to "Partagé", "Hell" to "Clair",
+        "Heute" to "Aujourd’hui", "https:// wird automatisch ergänzt" to "https:// est ajouté automatiquement", "Jetzt fällig" to "À faire maintenant",
+        "Jetzt synchronisieren" to "Synchroniser maintenant", "Jährlich" to "Chaque année", "Kein Fälligkeitsdatum" to "Aucune date d’échéance",
+        "Kein Nextcloud-Konto angemeldet" to "Aucun compte Nextcloud connecté", "Keine Benutzer gefunden" to "Aucun utilisateur trouvé",
+        "Keine Treffer" to "Aucun résultat", "Keine offenen Aufgaben" to "Aucune tâche en cours", "Konten" to "Comptes",
+        "Konten verwalten" to "Gérer les comptes", "Konto entfernen?" to "Supprimer le compte ?", "Konto hinzufügen" to "Ajouter un compte",
+        "Kopieren" to "Copier", "Lesen" to "Lecture", "Liste drucken" to "Imprimer la liste", "Liste löschen" to "Supprimer la liste",
+        "Liste löschen?" to "Supprimer la liste ?", "Liste umbenennen" to "Renommer la liste", "Liste verlassen" to "Quitter la liste",
+        "Liste verschieben" to "Déplacer la liste", "Listen" to "Listes", "Listenfarbe" to "Couleur de la liste", "Listenfarbe ändern" to "Changer la couleur de la liste",
+        "Listenmitglieder" to "Membres de la liste", "Lizenz: Apache-2.0" to "Licence : Apache-2.0", "Löschen" to "Supprimer",
+        "Manuell" to "Manuel", "Mein Tag" to "Ma journée", "Mir zugewiesen" to "M’ayant été attribué", "Mit Nextcloud verbinden" to "Se connecter à Nextcloud",
+        "Mitglied entfernen" to "Supprimer le membre", "Monatlich" to "Chaque mois", "Morgen" to "Demain", "Name" to "Nom",
+        "Name suchen" to "Rechercher un nom", "Neue Aufgabe" to "Nouvelle tâche", "Neue Liste" to "Nouvelle liste", "Noch keine Listen" to "Aucune liste pour l’instant",
+        "Noch nicht erledigt" to "Pas encore terminée", "Noch nicht geteilt" to "Pas encore partagé", "Noch nicht synchronisiert" to "Pas encore synchronisé",
+        "Notiz" to "Note", "Notiz hinzufügen" to "Ajouter une note", "Nächster Schritt" to "Étape suivante", "Person suchen" to "Rechercher une personne",
+        "Rückgängig" to "Annuler", "Schließen" to "Fermer", "Schritt hinzufügen" to "Ajouter une étape", "Schritt löschen" to "Supprimer l’étape",
+        "Schritte" to "Étapes", "Schrittoptionen" to "Options de l’étape", "Sortieren" to "Trier", "Speichern" to "Enregistrer",
+        "Suche" to "Recherche", "Suche nach Aufgaben…" to "Rechercher des tâches…", "Suche öffnen" to "Ouvrir la recherche", "Synchronisierung" to "Synchronisation",
+        "Synchronisierung fehlgeschlagen" to "Échec de la synchronisation", "Synchronisierung läuft …" to "Synchronisation en cours …",
+        "Synchronisierung teilweise fehlgeschlagen" to "Échec partiel de la synchronisation", "Teilen" to "Partager", "Täglich" to "Chaque jour",
+        "Umbenennen" to "Renommer", "Verbindung" to "Connexion", "Verschieben" to "Déplacer", "Weitere Aktionen" to "Plus d’actions",
+        "Weitere Optionen" to "Plus d’options", "Weitere einladen" to "Inviter d’autres personnes", "Wichtig" to "Important", "Wichtigkeit" to "Importance",
+        "Wiederholen" to "Répéter", "Wiederholung entfernen" to "Supprimer la récurrence", "Wochentage" to "Jours de la semaine", "Wöchentlich" to "Chaque semaine",
+        "Zu Mein Tag" to "Vers Ma journée", "Zu Mein Tag hinzufügen" to "Ajouter à Ma journée", "Zum Synchronisieren ziehen" to "Tirez pour synchroniser",
+        "Zurück" to "Retour", "Zuweisen an" to "Attribuer à", "Zuweisung entfernen" to "Retirer l’attribution", "Über" to "À propos", "Übernehmen" to "Appliquer",
+        "Deutsch" to "Deutsch", "Englisch" to "English",
+        "Alle gespeicherten Konten werden entfernt. Die Daten des aktiven Kontos auf diesem Gerät werden gelöscht." to "Tous les comptes enregistrés seront supprimés. Les données du compte actif sur cet appareil seront effacées.",
+        "Aufgabe konnte nicht angelegt werden. Bitte erneut versuchen." to "Impossible de créer la tâche. Réessayez.",
+        "Bitte eine Farbe im Format #RRGGBB eingeben." to "Saisissez une couleur au format #RRGGBB.",
+        "Bitte gib die Adresse deines Nextcloud-Servers ein, z. B. https://cloud.example.com." to "Saisissez l’adresse de votre serveur Nextcloud, par exemple https://cloud.example.com.",
+        "Bitte gib eine gültige HTTPS-Adresse ein, z. B. https://cloud.example.com." to "Saisissez une adresse HTTPS valide, par exemple https://cloud.example.com.",
+        "Dateien dürfen höchstens 25 MiB groß sein." to "La taille des fichiers ne peut pas dépasser 25 Mio.",
+        "Deine Nextcloud-Listen erscheinen hier nach der Synchronisierung." to "Vos listes Nextcloud apparaîtront ici après la synchronisation.",
+        "Der Empfänger muss die Einladung in Nextcloud annehmen. Bis dahin ist keine Bearbeitung möglich." to "Le destinataire doit accepter l’invitation dans Nextcloud. La modification sera impossible jusque-là.",
+        "Die Aufgabe enthält ungültige Angaben." to "La tâche contient des valeurs invalides.", "Die Aufgabe und ihre Schritte werden gelöscht." to "La tâche et ses étapes seront supprimées.",
+        "Die Aufgaben und ihre Schritte werden gelöscht." to "Les tâches et leurs étapes seront supprimées.", "Die Erinnerung liegt nach dem Fälligkeitstermin." to "Le rappel est postérieur à la date d’échéance.",
+        "Die Notizen sind zu lang." to "Les notes sont trop longues.", "Die Reihenfolge muss positiv sein." to "L’ordre doit être positif.", "Die übergeordnete Liste wurde nicht gefunden." to "La liste parente est introuvable.",
+        "Eine Liste kann nicht ihr eigener Elternknoten sein." to "Une liste ne peut pas être son propre parent.",
+        "Eine Liste kann nicht unter einer schreibgeschützten Liste abgelegt werden." to "Une liste ne peut pas être placée dans une liste en lecture seule.",
+        "Eine relative Erinnerung benötigt ein Fälligkeitsdatum." to "Un rappel relatif nécessite une date d’échéance.",
+        "Erinnerungen können sich ohne exakte Alarme verzögern." to "Les rappels peuvent être retardés sans alarmes exactes.", "Exakte Alarme" to "Alarmes exactes", "Exakte Alarme einstellen" to "Configurer les alarmes exactes",
+        "Freigabe konnte nicht entfernt werden." to "Impossible de supprimer le partage.", "Freigaben konnten nicht geladen werden." to "Impossible de charger les partages.",
+        "Für diesen Dateityp ist keine App zum Öffnen verfügbar." to "Aucune application ne permet d’ouvrir ce type de fichier.",
+        "Aufgabenbenachrichtigungen: Erlaubt" to "Notifications des tâches : autorisées", "Aufgabenbenachrichtigungen: Nicht erlaubt" to "Notifications des tâches : non autorisées",
+        "Exakte Alarme: Erlaubt" to "Alarmes exactes : autorisés", "Exakte Alarme: Nicht erlaubt" to "Alarmes exactes : non autorisés",
+        "In einer Nur-Lesen-Liste kann keine Unterliste angelegt werden." to "Impossible de créer une sous-liste dans une liste en lecture seule.", "Intervall: alle 15 Minuten" to "Intervalle : toutes les 15 minutes",
+        "Keine (oberste Ebene)" to "Aucune (niveau supérieur)", "Keine beschreibbare Liste für die Aufgabe verfügbar." to "Aucune liste modifiable n’est disponible pour cette tâche.", "Keine beschreibbare Liste vorhanden." to "Aucune liste modifiable disponible.",
+        "Kontomenü schließen" to "Fermer le menu du compte", "Kontomenü öffnen" to "Ouvrir le menu du compte", "Liste konnte nicht verlassen werden." to "Impossible de quitter la liste.",
+        "Liste zum Kopieren" to "Liste de destination de la copie", "Liste zum Verschieben" to "Liste de destination du déplacement", "Listenname, Farbe oder Reihenfolge sind ungültig." to "Le nom, la couleur ou l’ordre de la liste est invalide.",
+        "Listenänderung fehlgeschlagen." to "Échec de la modification de la liste.", "Lokale Daten dieses Kontos werden gelöscht." to "Les données locales de ce compte seront supprimées.", "Mein Tag konnte nicht aktualisiert werden." to "Impossible de mettre à jour Ma journée.",
+        "Melde dich mit deinem Nextcloud-Konto an. Das App-Passwort wird sicher auf diesem Gerät gespeichert." to "Connectez-vous avec votre compte Nextcloud. Le mot de passe de l’application est conservé en sécurité sur cet appareil.",
+        "Morgen 9:00" to "Demain à 9 h", "Netzwerkfehler. Prüfe die Verbindung und versuche es erneut." to "Erreur réseau. Vérifiez la connexion et réessayez.", "Nextcloud CalDAV (VTODO)" to "Nextcloud CalDAV (VTODO)",
+        "Nextcloud begrenzt gerade Freigaben." to "Nextcloud limite actuellement les partages.", "Nextcloud erlaubt gerade keine neue Liste; später erneut versuchen." to "Nextcloud ne permet pas de créer une liste pour le moment. Réessayez plus tard.",
+        "Nextcloud zeigt die vollständige Mitgliederliste nur dem Eigentümer." to "Seul le propriétaire peut voir la liste complète des membres dans Nextcloud.", "Nextcloud-Benutzer suchen" to "Rechercher des utilisateurs Nextcloud", "Nextcloud-Server" to "Serveur Nextcloud",
+        "Nur der Eigentümer darf teilen." to "Seul le propriétaire peut partager.",
+        "Nächste Woche" to "La semaine prochaine", "Nächste Woche 9:00" to "La semaine prochaine à 9 h", "Prüfe Serveradresse und Verbindung." to "Vérifiez l’adresse du serveur et la connexion.",
+        "Sortiert nach Fälligkeitsdatum" to "Trié par date d’échéance", "Sortiert nach Titel" to "Trié par titre", "Sortiert nach Wichtigkeit" to "Trié par importance", "Sortierung entfernen" to "Supprimer le tri",
+        "System" to "Système", "Titel A–Z" to "Titre A–Z", "To Do NC" to "To Do NC",
+        "Verbindung fehlgeschlagen; erneuter Versuch ausstehend" to "Échec de la connexion ; nouvelle tentative en attente", "Verbindung wird vorbereitet …" to "Préparation de la connexion …", "Verschiebe oder lösche zuerst die Unterlisten." to "Déplacez ou supprimez d’abord les sous-listes.",
+        "Verschieben würde einen Zyklus im Listenbaum erzeugen." to "Ce déplacement créerait une boucle dans l’arborescence des listes.", "Von Mein Tag entfernen" to "Retirer de Ma journée", "Zur Aufgabe höherstufen" to "Convertir en tâche", "Zur Fälligkeit" to "À la date d’échéance",
+        "5 Minuten vorher" to "5 minutes avant", "15 Minuten vorher" to "15 minutes avant", "1 Stunde vorher" to "1 heure avant", "● Bearbeiten" to "● Modifier", "● Lesen" to "● Lecture", " · angenommen" to " · accepté", " · ausstehend" to " · en attente"
+    )
+    private val spanishTranslations = mapOf(
+        "Abbrechen" to "Cancelar", "Absteigend sortieren" to "Ordenar de forma descendente", "Aktiv" to "Activo",
+        "Alle abmelden" to "Cerrar todas las sesiones", "Alle Konten abmelden" to "Cerrar sesión en todas las cuentas",
+        "Alle Konten abmelden?" to "¿Cerrar sesión en todas las cuentas?", "Als Favorit markieren" to "Añadir a favoritos",
+        "Als offen markieren" to "Marcar como pendiente", "Als unwichtig markieren" to "Marcar como no importante",
+        "Als wichtig markieren" to "Marcar como importante", "Anhänge und Widgets sind enthalten." to "Incluye archivos adjuntos y widgets.",
+        "Anlegen" to "Crear", "Anmeldung erfolgreich." to "Sesión iniciada correctamente.", "Anmeldung prüfen" to "Comprobar inicio de sesión",
+        "Auch Unterlisten teilen" to "Compartir también las sublistas", "Aufgabe" to "Tarea", "Aufgabe gelöscht" to "Tarea eliminada",
+        "Aufgabe hinzufügen" to "Añadir tarea", "Aufgabe löschen" to "Eliminar tarea", "Aufgabe löschen?" to "¿Eliminar tarea?",
+        "Aufgabe sortieren" to "Ordenar tarea", "Aufgaben" to "Tareas", "Aufgaben gelöscht" to "Tareas eliminadas",
+        "Aufgaben suchen" to "Buscar tareas", "Aufgabenbenachrichtigungen" to "Notificaciones de tareas",
+        "Aufsteigend sortieren" to "Ordenar de forma ascendente", "Aus Mein Tag entfernen" to "Quitar de Mi día",
+        "Ausgewählt" to "Seleccionado", "Auswahl aufheben" to "Borrar selección", "Bearbeiten" to "Editar",
+        "Benachrichtigungen" to "Notificaciones", "Benachrichtigungen erlauben" to "Permitir notificaciones",
+        "Benutzer konnten nicht gesucht werden." to "No se pudieron buscar usuarios.", "Benutzer nicht gefunden." to "Usuario no encontrado.",
+        "Benutzerdefiniert" to "Personalizado", "Benutzerdefinierte Wiederholung" to "Repetición personalizada",
+        "Benutzersuche fehlgeschlagen." to "Error al buscar usuarios.", "Bitte eine gültige Liste wählen." to "Elige una lista válida.",
+        "Bitte einen Titel eingeben." to "Introduce un título.", "Bitte melde dich im Browser an …" to "Inicia sesión en el navegador …",
+        "Bitte warten …" to "Espera …", "Composer schließen" to "Cerrar editor", "Darstellung" to "Apariencia",
+        "Datei hinzufügen" to "Añadir archivo", "Datei konnte nicht geöffnet werden." to "No se pudo abrir el archivo.",
+        "Datei konnte nicht hochgeladen werden." to "No se pudo subir el archivo.", "Datei wird verarbeitet …" to "Procesando archivo …",
+        "Datum auswählen" to "Elegir fecha", "Datum und Uhrzeit auswählen" to "Elegir fecha y hora",
+        "Der Listenbaum ist ungültig." to "La estructura de listas no es válida.", "Der Listenname darf nicht leer sein." to "El nombre de la lista no puede estar vacío.",
+        "Der Login ist abgelaufen. Bitte erneut versuchen." to "La sesión ha caducado. Inténtalo de nuevo.", "Der Titel ist zu lang." to "El título es demasiado largo.",
+        "Die Aufgabe wurde nicht gefunden." to "No se encontró la tarea.", "Die Liste wurde nicht gefunden." to "No se encontró la lista.",
+        "Diese Liste ist schreibgeschützt." to "Esta lista es de solo lectura.", "Du bist Mitglied dieser Liste." to "Eres miembro de esta lista.",
+        "Dunkel" to "Oscuro", "Erlaubt" to "Permitido", "Nicht erlaubt" to "No permitido", "Sprache" to "Idioma",
+        "Dynamische Farben" to "Colores dinámicos", "Einladen" to "Invitar", "Einstellungen" to "Ajustes", "Entfernen" to "Quitar",
+        "Erinnerung" to "Recordatorio", "Erinnerung entfernen" to "Quitar recordatorio", "Erinnerung gesetzt" to "Recordatorio establecido",
+        "Erinnerungen" to "Recordatorios", "Erledigen" to "Completar", "Erledigt" to "Completada", "Erledigte anzeigen" to "Mostrar completadas",
+        "Erledigte ausblenden" to "Ocultar completadas", "Erste Aufgabe anlegen" to "Crear primera tarea", "Farbe" to "Color",
+        "Farbe ändern" to "Cambiar color", "Favorit entfernen" to "Quitar de favoritos", "Freigabe entfernen?" to "¿Quitar uso compartido?",
+        "Freigabe entfernt" to "Uso compartido eliminado", "Freigabe erstellt" to "Uso compartido creado", "Freigabe fehlgeschlagen." to "Error al compartir.",
+        "Freigaben" to "Compartidos", "Fälligkeit entfernen" to "Quitar fecha límite", "Fälligkeitsdatum" to "Fecha límite",
+        "Fälligkeitsdatum hinzufügen" to "Añadir fecha límite", "Für heute ist noch nichts geplant" to "Hoy no hay nada planeado",
+        "Geplant" to "Planeado", "Gespeicherte Konten" to "Cuentas guardadas", "Geteilt" to "Compartido", "Hell" to "Claro",
+        "Heute" to "Hoy", "https:// wird automatisch ergänzt" to "https:// se añade automáticamente", "Jetzt fällig" to "Vence ahora",
+        "Jetzt synchronisieren" to "Sincronizar ahora", "Jährlich" to "Cada año", "Kein Fälligkeitsdatum" to "Sin fecha límite",
+        "Kein Nextcloud-Konto angemeldet" to "No hay ninguna cuenta de Nextcloud iniciada", "Keine Benutzer gefunden" to "No se encontraron usuarios",
+        "Keine Treffer" to "Sin resultados", "Keine offenen Aufgaben" to "No hay tareas pendientes", "Konten" to "Cuentas",
+        "Konten verwalten" to "Gestionar cuentas", "Konto entfernen?" to "¿Quitar cuenta?", "Konto hinzufügen" to "Añadir cuenta",
+        "Kopieren" to "Copiar", "Lesen" to "Leer", "Liste drucken" to "Imprimir lista", "Liste löschen" to "Eliminar lista",
+        "Liste löschen?" to "¿Eliminar lista?", "Liste umbenennen" to "Cambiar nombre de lista", "Liste verlassen" to "Salir de la lista",
+        "Liste verschieben" to "Mover lista", "Listen" to "Listas", "Listenfarbe" to "Color de lista", "Listenfarbe ändern" to "Cambiar color de lista",
+        "Listenmitglieder" to "Miembros de la lista", "Lizenz: Apache-2.0" to "Licencia: Apache-2.0", "Löschen" to "Eliminar",
+        "Manuell" to "Manual", "Mein Tag" to "Mi día", "Mir zugewiesen" to "Asignadas a mí", "Mit Nextcloud verbinden" to "Conectar con Nextcloud",
+        "Mitglied entfernen" to "Quitar miembro", "Monatlich" to "Cada mes", "Morgen" to "Mañana", "Name" to "Nombre",
+        "Name suchen" to "Buscar nombre", "Neue Aufgabe" to "Nueva tarea", "Neue Liste" to "Nueva lista", "Noch keine Listen" to "Aún no hay listas",
+        "Noch nicht erledigt" to "Aún no completada", "Noch nicht geteilt" to "Aún no compartido", "Noch nicht synchronisiert" to "Aún no sincronizado",
+        "Notiz" to "Nota", "Notiz hinzufügen" to "Añadir nota", "Nächster Schritt" to "Siguiente paso", "Person suchen" to "Buscar persona",
+        "Rückgängig" to "Deshacer", "Schließen" to "Cerrar", "Schritt hinzufügen" to "Añadir paso", "Schritt löschen" to "Eliminar paso",
+        "Schritte" to "Pasos", "Schrittoptionen" to "Opciones del paso", "Sortieren" to "Ordenar", "Speichern" to "Guardar",
+        "Suche" to "Buscar", "Suche nach Aufgaben…" to "Buscar tareas…", "Suche öffnen" to "Abrir búsqueda", "Synchronisierung" to "Sincronización",
+        "Synchronisierung fehlgeschlagen" to "Error de sincronización", "Synchronisierung läuft …" to "Sincronizando …",
+        "Synchronisierung teilweise fehlgeschlagen" to "La sincronización ha fallado parcialmente", "Teilen" to "Compartir", "Täglich" to "Cada día",
+        "Umbenennen" to "Cambiar nombre", "Verbindung" to "Conexión", "Verschieben" to "Mover", "Weitere Aktionen" to "Más acciones",
+        "Weitere Optionen" to "Más opciones", "Weitere einladen" to "Invitar a más personas", "Wichtig" to "Importante", "Wichtigkeit" to "Importancia",
+        "Wiederholen" to "Repetir", "Wiederholung entfernen" to "Quitar repetición", "Wochentage" to "Días de la semana", "Wöchentlich" to "Cada semana",
+        "Zu Mein Tag" to "A Mi día", "Zu Mein Tag hinzufügen" to "Añadir a Mi día", "Zum Synchronisieren ziehen" to "Desliza para sincronizar",
+        "Zurück" to "Atrás", "Zuweisen an" to "Asignar a", "Zuweisung entfernen" to "Quitar asignación", "Über" to "Acerca de", "Übernehmen" to "Aplicar",
+        "Deutsch" to "Deutsch", "Englisch" to "English",
+        "Alle gespeicherten Konten werden entfernt. Die Daten des aktiven Kontos auf diesem Gerät werden gelöscht." to "Se eliminarán todas las cuentas guardadas. Se borrarán los datos de la cuenta activa en este dispositivo.",
+        "Aufgabe konnte nicht angelegt werden. Bitte erneut versuchen." to "No se pudo crear la tarea. Inténtalo de nuevo.",
+        "Bitte eine Farbe im Format #RRGGBB eingeben." to "Introduce un color con el formato #RRGGBB.",
+        "Bitte gib die Adresse deines Nextcloud-Servers ein, z. B. https://cloud.example.com." to "Introduce la dirección de tu servidor Nextcloud, por ejemplo, https://cloud.example.com.",
+        "Bitte gib eine gültige HTTPS-Adresse ein, z. B. https://cloud.example.com." to "Introduce una dirección HTTPS válida, por ejemplo, https://cloud.example.com.",
+        "Dateien dürfen höchstens 25 MiB groß sein." to "Los archivos pueden ocupar como máximo 25 MiB.",
+        "Deine Nextcloud-Listen erscheinen hier nach der Synchronisierung." to "Tus listas de Nextcloud aparecerán aquí después de sincronizar.",
+        "Der Empfänger muss die Einladung in Nextcloud annehmen. Bis dahin ist keine Bearbeitung möglich." to "El destinatario debe aceptar la invitación en Nextcloud. Hasta entonces no se podrá editar.",
+        "Die Aufgabe enthält ungültige Angaben." to "La tarea contiene datos no válidos.", "Die Aufgabe und ihre Schritte werden gelöscht." to "Se eliminarán la tarea y sus pasos.",
+        "Die Aufgaben und ihre Schritte werden gelöscht." to "Se eliminarán las tareas y sus pasos.", "Die Erinnerung liegt nach dem Fälligkeitstermin." to "El recordatorio es posterior a la fecha límite.",
+        "Die Notizen sind zu lang." to "Las notas son demasiado largas.", "Die Reihenfolge muss positiv sein." to "El orden debe ser positivo.", "Die übergeordnete Liste wurde nicht gefunden." to "No se encontró la lista superior.",
+        "Eine Liste kann nicht ihr eigener Elternknoten sein." to "Una lista no puede ser su propio elemento superior.",
+        "Eine Liste kann nicht unter einer schreibgeschützten Liste abgelegt werden." to "No se puede colocar una lista dentro de otra de solo lectura.",
+        "Eine relative Erinnerung benötigt ein Fälligkeitsdatum." to "Un recordatorio relativo requiere una fecha límite.",
+        "Erinnerungen können sich ohne exakte Alarme verzögern." to "Los recordatorios pueden retrasarse si no hay alarmas exactas.", "Exakte Alarme" to "Alarmas exactas", "Exakte Alarme einstellen" to "Configurar alarmas exactas",
+        "Freigabe konnte nicht entfernt werden." to "No se pudo quitar el uso compartido.", "Freigaben konnten nicht geladen werden." to "No se pudieron cargar los elementos compartidos.",
+        "Für diesen Dateityp ist keine App zum Öffnen verfügbar." to "No hay ninguna aplicación para abrir este tipo de archivo.",
+        "Aufgabenbenachrichtigungen: Erlaubt" to "Notificaciones de tareas: permitidas", "Aufgabenbenachrichtigungen: Nicht erlaubt" to "Notificaciones de tareas: no permitidas",
+        "Exakte Alarme: Erlaubt" to "Alarmas exactas: permitidas", "Exakte Alarme: Nicht erlaubt" to "Alarmas exactas: no permitidas",
+        "In einer Nur-Lesen-Liste kann keine Unterliste angelegt werden." to "No se puede crear una sublista dentro de una lista de solo lectura.", "Intervall: alle 15 Minuten" to "Intervalo: cada 15 minutos",
+        "Keine (oberste Ebene)" to "Ninguna (nivel superior)", "Keine beschreibbare Liste für die Aufgabe verfügbar." to "No hay ninguna lista editable disponible para esta tarea.", "Keine beschreibbare Liste vorhanden." to "No hay ninguna lista editable.",
+        "Kontomenü schließen" to "Cerrar menú de cuenta", "Kontomenü öffnen" to "Abrir menú de cuenta", "Liste konnte nicht verlassen werden." to "No se pudo salir de la lista.",
+        "Liste zum Kopieren" to "Lista de destino de la copia", "Liste zum Verschieben" to "Lista de destino del traslado", "Listenname, Farbe oder Reihenfolge sind ungültig." to "El nombre, el color o el orden de la lista no son válidos.",
+        "Listenänderung fehlgeschlagen." to "No se pudo cambiar la lista.", "Lokale Daten dieses Kontos werden gelöscht." to "Se eliminarán los datos locales de esta cuenta.", "Mein Tag konnte nicht aktualisiert werden." to "No se pudo actualizar Mi día.",
+        "Melde dich mit deinem Nextcloud-Konto an. Das App-Passwort wird sicher auf diesem Gerät gespeichert." to "Inicia sesión con tu cuenta de Nextcloud. La contraseña de la aplicación se guarda de forma segura en este dispositivo.",
+        "Morgen 9:00" to "Mañana a las 9:00", "Netzwerkfehler. Prüfe die Verbindung und versuche es erneut." to "Error de red. Comprueba la conexión e inténtalo de nuevo.", "Nextcloud CalDAV (VTODO)" to "Nextcloud CalDAV (VTODO)",
+        "Nextcloud begrenzt gerade Freigaben." to "Nextcloud está limitando el uso compartido.", "Nextcloud erlaubt gerade keine neue Liste; später erneut versuchen." to "Nextcloud no permite crear una lista ahora; inténtalo más tarde.",
+        "Nextcloud zeigt die vollständige Mitgliederliste nur dem Eigentümer." to "Nextcloud solo muestra la lista completa de miembros al propietario.", "Nextcloud-Benutzer suchen" to "Buscar usuarios de Nextcloud", "Nextcloud-Server" to "Servidor de Nextcloud",
+        "Nur der Eigentümer darf teilen." to "Solo el propietario puede compartir.",
+        "Nächste Woche" to "La semana que viene", "Nächste Woche 9:00" to "La semana que viene a las 9:00", "Prüfe Serveradresse und Verbindung." to "Comprueba la dirección del servidor y la conexión.",
+        "Sortiert nach Fälligkeitsdatum" to "Ordenado por fecha límite", "Sortiert nach Titel" to "Ordenado por título", "Sortiert nach Wichtigkeit" to "Ordenado por importancia", "Sortierung entfernen" to "Quitar orden",
+        "System" to "Sistema", "Titel A–Z" to "Título A–Z", "To Do NC" to "To Do NC",
+        "Verbindung fehlgeschlagen; erneuter Versuch ausstehend" to "Error de conexión; pendiente de reintento", "Verbindung wird vorbereitet …" to "Preparando conexión …", "Verschiebe oder lösche zuerst die Unterlisten." to "Primero mueve o elimina las sublistas.",
+        "Verschieben würde einen Zyklus im Listenbaum erzeugen." to "Al moverla se crearía un ciclo en la estructura de listas.", "Von Mein Tag entfernen" to "Quitar de Mi día", "Zur Aufgabe höherstufen" to "Convertir en tarea", "Zur Fälligkeit" to "A la fecha límite",
+        "5 Minuten vorher" to "5 minutos antes", "15 Minuten vorher" to "15 minutos antes", "1 Stunde vorher" to "1 hora antes", "● Bearbeiten" to "● Editar", "● Lesen" to "● Leer", " · angenommen" to " · aceptado", " · ausstehend" to " · pendiente"
+    )
+    private val portuguese = exact.mapValues { (source, english) -> portugueseTranslations[source] ?: english }
+    private val french = exact.mapValues { (source, english) -> frenchTranslations[source] ?: english }
+    private val spanish = exact.mapValues { (source, english) -> spanishTranslations[source] ?: english }
+
+    private val localizedPatterns: List<Pair<Regex, Map<AppLanguage, String>>> = listOf(
+        Regex("""^Erledigt \((\d+)\)$""") to mapOf(AppLanguage.PORTUGUESE to "Concluídas ($1)", AppLanguage.FRENCH to "Terminées ($1)", AppLanguage.SPANISH to "Completadas ($1)"),
+        Regex("""^Erledigt ausblenden \((\d+)\)$""") to mapOf(AppLanguage.PORTUGUESE to "Ocultar concluídas ($1)", AppLanguage.FRENCH to "Masquer les tâches terminées ($1)", AppLanguage.SPANISH to "Ocultar completadas ($1)"),
+        Regex("""^Heute \((.*)\)$""") to mapOf(AppLanguage.PORTUGUESE to "Hoje ($1)", AppLanguage.FRENCH to "Aujourd’hui ($1)", AppLanguage.SPANISH to "Hoy ($1)"),
+        Regex("""^Morgen \((.*)\)$""") to mapOf(AppLanguage.PORTUGUESE to "Amanhã ($1)", AppLanguage.FRENCH to "Demain ($1)", AppLanguage.SPANISH to "Mañana ($1)"),
+        Regex("""^Nächste Woche \((.*)\)$""") to mapOf(AppLanguage.PORTUGUESE to "Na próxima semana ($1)", AppLanguage.FRENCH to "La semaine prochaine ($1)", AppLanguage.SPANISH to "La próxima semana ($1)"),
+        Regex("""^Später am Tag \((.*)\)$""") to mapOf(AppLanguage.PORTUGUESE to "Mais tarde hoje ($1)", AppLanguage.FRENCH to "Plus tard aujourd’hui ($1)", AppLanguage.SPANISH to "Más tarde hoy ($1)"),
+        Regex("""^Fällig: (.*)$""") to mapOf(AppLanguage.PORTUGUESE to "Prazo: $1", AppLanguage.FRENCH to "Échéance : $1", AppLanguage.SPANISH to "Vence: $1"),
+        Regex("""^Fehler: (.*)$""") to mapOf(AppLanguage.PORTUGUESE to "Erro: $1", AppLanguage.FRENCH to "Erreur : $1", AppLanguage.SPANISH to "Error: $1"),
+        Regex("""^Zuletzt erfolgreich: (.*)$""") to mapOf(AppLanguage.PORTUGUESE to "Último sucesso: $1", AppLanguage.FRENCH to "Dernière réussite : $1", AppLanguage.SPANISH to "Último éxito: $1"),
+        Regex("""^Zuletzt synchronisiert: (.*)$""") to mapOf(AppLanguage.PORTUGUESE to "Última sincronização: $1", AppLanguage.FRENCH to "Dernière synchronisation : $1", AppLanguage.SPANISH to "Última sincronización: $1"),
+        Regex("""^Konto (.*) entfernen$""") to mapOf(AppLanguage.PORTUGUESE to "Remover conta $1", AppLanguage.FRENCH to "Supprimer le compte $1", AppLanguage.SPANISH to "Quitar cuenta $1"),
+        Regex("""^(.+) teilen$""") to mapOf(AppLanguage.PORTUGUESE to "Partilhar $1", AppLanguage.FRENCH to "Partager $1", AppLanguage.SPANISH to "Compartir $1"),
+        Regex("""^(.+): Erlaubt$""") to mapOf(AppLanguage.PORTUGUESE to "$1: Permitido", AppLanguage.FRENCH to "$1 : Autorisé", AppLanguage.SPANISH to "$1: Permitido"),
+        Regex("""^(.+): Nicht erlaubt$""") to mapOf(AppLanguage.PORTUGUESE to "$1: Não permitido", AppLanguage.FRENCH to "$1 : Non autorisé", AppLanguage.SPANISH to "$1: No permitido"),
+        Regex("""^Farbe (#.*)$""") to mapOf(AppLanguage.PORTUGUESE to "Cor $1", AppLanguage.FRENCH to "Couleur $1", AppLanguage.SPANISH to "Color $1"),
+        Regex("""^Eigentümer: (.*)$""") to mapOf(AppLanguage.PORTUGUESE to "Proprietário: $1", AppLanguage.FRENCH to "Propriétaire : $1", AppLanguage.SPANISH to "Propietario: $1"),
+        Regex("""^(\d+) Aufgabe\(n\) löschen\?$""") to mapOf(AppLanguage.PORTUGUESE to "Eliminar $1 tarefa(s)?", AppLanguage.FRENCH to "Supprimer $1 tâche(s) ?", AppLanguage.SPANISH to "¿Eliminar $1 tarea(s)?"),
+        Regex("""^(\d+) von (\d+)$""") to mapOf(AppLanguage.PORTUGUESE to "$1 de $2", AppLanguage.FRENCH to "$1 sur $2", AppLanguage.SPANISH to "$1 de $2"),
+        Regex("""^Anmeldung fehlgeschlagen\. (.*)$""") to mapOf(AppLanguage.PORTUGUESE to "Falha ao iniciar sessão. $1", AppLanguage.FRENCH to "Échec de la connexion. $1", AppLanguage.SPANISH to "Error al iniciar sesión. $1"),
+        Regex("""^„(.*)“ wird aus Nextcloud gelöscht und in den Nextcloud-Papierkorb verschoben\. Aufgaben in dieser Liste werden ebenfalls entfernt\.$""") to mapOf(
+            AppLanguage.PORTUGUESE to "„$1“ será eliminado do Nextcloud e movido para o lixo. As tarefas desta lista também serão removidas.",
+            AppLanguage.FRENCH to "« $1 » sera supprimé de Nextcloud et placé dans la corbeille. Les tâches de cette liste seront également supprimées.",
+            AppLanguage.SPANISH to "Se eliminará «$1» de Nextcloud y se moverá a la papelera. También se quitarán las tareas de esta lista."
+        ),
+        Regex("""^„(.*)“ wird in den Nextcloud-Papierkorb verschoben\. Aufgaben in dieser Liste werden ebenfalls entfernt\.$""") to mapOf(
+            AppLanguage.PORTUGUESE to "„$1“ será movido para o lixo do Nextcloud. As tarefas desta lista também serão removidas.",
+            AppLanguage.FRENCH to "« $1 » sera placé dans la corbeille de Nextcloud. Les tâches de cette liste seront également supprimées.",
+            AppLanguage.SPANISH to "Se moverá «$1» a la papelera de Nextcloud. También se quitarán las tareas de esta lista."
+        ),
+        Regex("""^Der Zugriff von (.*) auf „(.*)“ wird entzogen\.$""") to mapOf(
+            AppLanguage.PORTUGUESE to "O acesso de $1 a „$2“ será revogado.",
+            AppLanguage.FRENCH to "L’accès de $1 à « $2 » sera révoqué.",
+            AppLanguage.SPANISH to "Se revocará el acceso de $1 a «$2»."
+        ),
+        Regex("""^Elternliste: (.*)$""") to mapOf(AppLanguage.PORTUGUESE to "Lista principal: $1", AppLanguage.FRENCH to "Liste parente : $1", AppLanguage.SPANISH to "Lista superior: $1"),
+        Regex("""^Serverantwort: (.*)$""") to mapOf(AppLanguage.PORTUGUESE to "Resposta do servidor: $1", AppLanguage.FRENCH to "Réponse du serveur : $1", AppLanguage.SPANISH to "Respuesta del servidor: $1"),
+        Regex("""^Der Listenname darf höchstens (\d+) Zeichen lang sein\.$""") to mapOf(AppLanguage.PORTUGUESE to "O nome da lista pode ter no máximo $1 caracteres.", AppLanguage.FRENCH to "Le nom de la liste peut contenir au maximum $1 caractères.", AppLanguage.SPANISH to "El nombre de la lista puede tener como máximo $1 caracteres."),
+        Regex("""^Listen dürfen höchstens (\d+) Ebenen tief sein\.$""") to mapOf(AppLanguage.PORTUGUESE to "As listas podem ter no máximo $1 níveis.", AppLanguage.FRENCH to "Les listes peuvent avoir au maximum $1 niveaux.", AppLanguage.SPANISH to "Las listas pueden tener como máximo $1 niveles."),
     )
 
     private val patterns: List<Pair<Regex, String>> = listOf(

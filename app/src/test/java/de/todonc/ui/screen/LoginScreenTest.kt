@@ -13,7 +13,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.robolectric.RobolectricTestRunner
 import org.junit.runner.RunWith
-import de.todonc.ui.LocalEnglish
+import de.todonc.data.settings.AppLanguage
+import de.todonc.ui.LocalLanguage
 
 @RunWith(RobolectricTestRunner::class)
 class LoginScreenTest {
@@ -31,7 +32,7 @@ class LoginScreenTest {
     @Test
     fun englishLabelsAreRenderedWhenEnglishIsActive() {
         composeRule.setContent {
-            CompositionLocalProvider(LocalEnglish provides true) {
+            CompositionLocalProvider(LocalLanguage provides AppLanguage.ENGLISH) {
                 LoginScreen(onConnect = {})
             }
         }

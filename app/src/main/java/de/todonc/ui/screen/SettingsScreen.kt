@@ -47,6 +47,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import de.todonc.data.reminder.ReminderScheduler
 import de.todonc.data.security.AccountCredentials
 import de.todonc.data.settings.AppLanguage
+import de.todonc.ui.languageName
 import de.todonc.data.settings.AppSettings
 import de.todonc.data.settings.ThemeMode
 import de.todonc.data.sync.SyncStatus
@@ -153,11 +154,7 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     RadioButton(selected = settings.language == language, onClick = { onLanguageChange(language) })
-                    Text(when (language) {
-                        AppLanguage.SYSTEM -> "System"
-                        AppLanguage.GERMAN -> "Deutsch"
-                        AppLanguage.ENGLISH -> "Englisch"
-                    })
+                    Text(languageName(language))
                 }
             }
 

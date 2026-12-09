@@ -29,7 +29,8 @@ import de.todonc.ToDoNCApp
 import de.todonc.MainActivity
 import de.todonc.R
 import de.todonc.data.settings.SettingsStore
-import de.todonc.ui.resolveEnglish
+import de.todonc.ui.AppStrings
+import de.todonc.ui.resolveLanguage
 
 class ListWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
@@ -38,8 +39,8 @@ class ListWidget : GlanceAppWidget() {
         provideContent {
             ListWidgetContent(
                 data = data,
-                title = widgetText(context, "Listen", "Lists"),
-                emptyMessage = widgetText(context, "Keine Listen", "No lists"),
+                title = widgetText(context, "Listen"),
+                emptyMessage = widgetText(context, "Keine Listen"),
             )
         }
     }
@@ -79,8 +80,10 @@ private fun ListWidgetContent(data: WidgetData, title: String, emptyMessage: Str
     }
 }
 
-private fun widgetText(context: Context, german: String, english: String): String =
-    if (resolveEnglish(SettingsStore(context).settings.value.language)) english else german
+private fun widgetText(context: Context, german: String): String {
+    val language = resolveLanguage(SettingsStore(context).settings.value.language)
+    return AppStrings.translate(german, language)
+}
 
 private fun String.asColorProvider(): ColorProvider {
     val color = runCatching { Color(parseColor(this)) }.getOrDefault(Color(0xFF6D28D9))

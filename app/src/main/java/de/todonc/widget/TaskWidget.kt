@@ -27,10 +27,10 @@ import de.todonc.ToDoNCApp
 import de.todonc.MainActivity
 import de.todonc.R
 import de.todonc.data.settings.SettingsStore
-import de.todonc.ui.resolveEnglish
+import de.todonc.ui.AppStrings
+import de.todonc.ui.resolveLanguage
 import de.todonc.domain.model.Due
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 class TaskWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
@@ -39,8 +39,9 @@ class TaskWidget : GlanceAppWidget() {
         provideContent {
             TaskWidgetContent(
                 data = data,
-                title = widgetText(context, "Aufgaben", "Tasks"),
-                emptyMessage = widgetText(context, "Keine offenen Aufgaben", "No open tasks"),
+                context = context,
+                title = widgetText(context, "Aufgaben"),
+                emptyMessage = widgetText(context, "Keine offenen Aufgaben"),
             )
         }
     }
@@ -51,7 +52,7 @@ class TaskWidgetReceiver : GlanceAppWidgetReceiver() {
 }
 
 @androidx.compose.runtime.Composable
-private fun TaskWidgetContent(data: WidgetData, title: String, emptyMessage: String) {
+private fun TaskWidgetContent(data: WidgetData, context: Context, title: String, emptyMessage: String) {
     Column(
         modifier = GlanceModifier.fillMaxSize()
             .background(ColorProvider(Color.White))
@@ -69,7 +70,7 @@ private fun TaskWidgetContent(data: WidgetData, title: String, emptyMessage: Str
                     Text("☐", style = TextStyle(fontSize = 16.sp))
                     Column(modifier = GlanceModifier.padding(start = 8.dp)) {
                         Text(task.title, maxLines = 2, style = TextStyle(fontSize = 14.sp))
-                        val detail = task.due?.let { "${task.listName} · ${it.widgetLabel()}" } ?: task.listName
+                        val detail = task.due?.let { "${task.listName} · ${it.widgetLabel(context)}" } ?: task.listName
                         Text(detail, maxLines = 1, style = TextStyle(fontSize = 11.sp))
                     }
                 }
@@ -79,10 +80,15 @@ private fun TaskWidgetContent(data: WidgetData, title: String, emptyMessage: Str
     }
 }
 
-private fun widgetText(context: Context, german: String, english: String): String =
-    if (resolveEnglish(SettingsStore(context).settings.value.language)) english else german
+private fun widgetText(context: Context, german: String): String {
+    val language = resolveLanguage(SettingsStore(context).settings.value.language)
+    return AppStrings.translate(german, language)
+}
 
-private fun Due.widgetLabel(): String = when (this) {
-    is Due.AllDay -> date.format(DateTimeFormatter.ofPattern("dd.MM.yyyy", Locale.GERMAN))
-    is Due.AtTime -> dateTime.format(DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm", Locale.GERMAN))
+private fun Due.widgetLabel(context: Context): String {
+    val locale = AppStrings.locale(resolveLanguage(SettingsStore(context).settings.value.language))
+    return when (this) {
+        is Due.AllDay -> date.format(DateTimeFormatter.ofPattern("dd.MM.yyyy", locale))
+        is Due.AtTime -> dateTime.format(DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm", locale))
+    }
 }

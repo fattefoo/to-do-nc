@@ -17,8 +17,8 @@ import androidx.compose.ui.platform.LocalContext
 import de.todonc.data.settings.SettingsStore
 import de.todonc.data.settings.ThemeMode
 import de.todonc.ui.AppStrings
-import de.todonc.ui.LocalEnglish
-import de.todonc.ui.resolveEnglish
+import de.todonc.ui.LocalLanguage
+import de.todonc.ui.resolveLanguage
 
 private val SeedPurple = Color(0xFF6D28D9)
 private val LightColors = lightColorScheme(primary = SeedPurple)
@@ -32,8 +32,8 @@ fun ToDoNCTheme(settingsStore: SettingsStore, content: @Composable () -> Unit) {
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
     }
-    val english = resolveEnglish(settings.language)
-    SideEffect { AppStrings.globalEnglish = english }
+    val language = resolveLanguage(settings.language)
+    SideEffect { AppStrings.globalLanguage = language }
     val context = LocalContext.current
     val colors = when {
         settings.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && dark -> dynamicDarkColorScheme(context)
@@ -41,7 +41,7 @@ fun ToDoNCTheme(settingsStore: SettingsStore, content: @Composable () -> Unit) {
         dark -> DarkColors
         else -> LightColors
     }
-    CompositionLocalProvider(LocalEnglish provides english) {
+    CompositionLocalProvider(LocalLanguage provides language) {
         MaterialTheme(colorScheme = colors, content = content)
     }
 }

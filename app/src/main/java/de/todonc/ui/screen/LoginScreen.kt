@@ -4,6 +4,8 @@ import android.util.Log
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,6 +40,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import de.todonc.SessionManager
 import de.todonc.data.settings.AppLanguage
+import de.todonc.ui.languageName
 import de.todonc.data.caldav.auth.LoginPollResult
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -248,15 +251,15 @@ fun LoginScreen(
             Text(message, color = if (state.isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
         }
         Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(
-                onClick = { onLanguageChange(AppLanguage.GERMAN) },
-                enabled = language != AppLanguage.GERMAN,
-            ) { Text("Deutsch") }
-            TextButton(
-                onClick = { onLanguageChange(AppLanguage.ENGLISH) },
-                enabled = language != AppLanguage.ENGLISH,
-            ) { Text("English") }
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            AppLanguage.entries.forEach { option ->
+                TextButton(onClick = { onLanguageChange(option) }, enabled = language != option) {
+                    Text(languageName(option))
+                }
+            }
         }
     }
 }

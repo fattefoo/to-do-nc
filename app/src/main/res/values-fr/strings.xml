@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">To Do NC</string>
+    <string name="task_widget_label">Tâches</string>
+    <string name="task_widget_description">Affiche les prochaines tâches à faire de vos listes.</string>
+    <string name="task_widget_title">Tâches</string>
+    <string name="task_widget_empty">Aucune tâche en cours</string>
+    <string name="list_widget_label">Listes</string>
+    <string name="list_widget_description">Affiche vos listes et le nombre de tâches en cours.</string>
+    <string name="list_widget_title">Listes</string>
+    <string name="list_widget_empty">Aucune liste</string>
+    <string name="notification_channel_reminders">Rappels</string>
+    <string name="notification_fallback_task">Tâche</string>
+    <string name="notification_due">Échéance : %1$s</string>
+    <string name="notification_due_now">À faire maintenant</string>
+</resources>
