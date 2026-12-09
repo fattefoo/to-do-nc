@@ -88,41 +88,33 @@ private fun ScopedListWidgetContent(data: ScopedWidgetData, context: Context) {
     }
     val modifier = GlanceModifier.fillMaxSize()
         .background(ColorProvider(background))
-        .cornerRadius(20.dp)
-        .padding(16.dp)
+        .cornerRadius(16.dp)
+        .padding(horizontal = 12.dp, vertical = 8.dp)
         .let { base ->
             data.scopeId?.let { scopeId ->
                 base.clickable(actionStartActivity(listIntent(context, scopeId)))
             } ?: base
         }
 
-    Column(modifier = modifier, verticalAlignment = Alignment.Top) {
+    Column(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(GlanceModifier.size(10.dp).background(ColorProvider(accent))) {}
+            Box(GlanceModifier.size(9.dp).background(ColorProvider(accent))) {}
             Spacer(GlanceModifier.width(8.dp))
             Text(
                 title,
-                maxLines = 2,
+                maxLines = 1,
                 style = TextStyle(
-                    fontSize = 18.sp,
+                    fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     color = ColorProvider(foreground),
                 ),
             )
         }
-        Spacer(GlanceModifier.height(10.dp))
+        Spacer(GlanceModifier.height(3.dp))
         Text(
             countText,
-            style = TextStyle(fontSize = 14.sp, color = ColorProvider(secondary)),
-        )
-        Spacer(GlanceModifier.height(14.dp))
-        Text(
-            AppStrings.translate("Öffnen", language),
-            style = TextStyle(
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-                color = ColorProvider(accent),
-            ),
+            maxLines = 1,
+            style = TextStyle(fontSize = 12.sp, color = ColorProvider(secondary)),
         )
     }
 }
