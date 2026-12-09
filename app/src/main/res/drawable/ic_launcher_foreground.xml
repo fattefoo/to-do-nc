@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Lilac short arm, joined exactly at the vertex. -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M23,55 L45,75"
+        android:strokeColor="#FFE9D5FF"
+        android:strokeLineCap="round"
+        android:strokeWidth="14" />
+    <!-- White long arm overlaps only the vertex cap, not the lilac arm. -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M45,75 L82,31"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="14" />
+</vector>

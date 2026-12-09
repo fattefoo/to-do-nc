@@ -1,0 +1,29 @@
+# Android / Gradle
+.gradle/
+build/
+app/build/
+local.properties
+.idea/
+*.iml
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.apks
+
+# Signing — never commit
+*.jks
+*.keystore
+keystore.properties
+signing/
+
+# OpenCode / Runs
+.runs/
+.opencode/
+.kotlin/
+node_modules/
+
+# Operating system
+.DS_Store
+Thumbs.db
