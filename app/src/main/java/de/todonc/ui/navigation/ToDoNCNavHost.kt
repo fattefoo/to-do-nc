@@ -8,7 +8,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -18,6 +21,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import de.todonc.AppContainer
+import de.todonc.WidgetTarget
 import de.todonc.data.sync.SyncScheduler
 import de.todonc.ui.screen.LoginScreen
 import de.todonc.ui.screen.LoginViewModel
@@ -50,20 +54,37 @@ private const val SEARCH = "search"
 private const val SETTINGS = "settings"
 
 @Composable
-fun ToDoNCNavHost(container: AppContainer) {
+fun ToDoNCNavHost(container: AppContainer, widgetTarget: WidgetTarget? = null) {
     val navController = rememberNavController()
     val credentials by container.sessionManager.credentials.collectAsState()
     val accounts by container.sessionManager.accounts.collectAsState()
     val startDestination = if (credentials == null) LOGIN else MAIN
+    var handledWidgetTarget by remember { mutableStateOf<WidgetTarget?>(null) }
 
     LaunchedEffect(credentials) {
-        val destination = if (credentials == null) LOGIN else MAIN
-        if (navController.currentDestination?.route != destination) {
-            navController.navigate(destination) {
+        if (credentials == null) {
+            navController.navigate(LOGIN) {
+                popUpTo(navController.graph.id) { inclusive = true }
+                launchSingleTop = true
+            }
+        } else if (widgetTarget == null) {
+            navController.navigate(MAIN) {
                 popUpTo(navController.graph.id) { inclusive = true }
                 launchSingleTop = true
             }
         }
+    }
+
+    LaunchedEffect(widgetTarget, credentials) {
+        val target = widgetTarget ?: return@LaunchedEffect
+        if (credentials == null || target == handledWidgetTarget) return@LaunchedEffect
+        handledWidgetTarget = target
+        val route = when {
+            target.listId == de.todonc.widget.WidgetData.MY_DAY_SCOPE -> "smart-view/${TaskViewFilter.MY_DAY.name}"
+            target.taskUid != null -> "task-detail/${Uri.encode(target.listId)}?taskUid=${Uri.encode(target.taskUid)}"
+            else -> "task-list/${Uri.encode(target.listId)}"
+        }
+        navController.navigate(route) { launchSingleTop = true }
     }
 
     Box(Modifier.fillMaxSize()) {

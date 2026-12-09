@@ -1,6 +1,7 @@
 package de.todonc.widget
 
 import android.content.Context
+import android.content.Intent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -10,15 +11,15 @@ import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
-import androidx.glance.action.actionStartActivity
-import androidx.glance.appwidget.CheckBox
 import androidx.glance.appwidget.action.actionRunCallback
+import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.AppWidgetId
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
@@ -26,9 +27,12 @@ import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
+import androidx.glance.layout.size
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
+import de.todonc.EXTRA_LIST_ID
+import de.todonc.EXTRA_TASK_UID
 import de.todonc.MainActivity
 import de.todonc.ToDoNCApp
 import de.todonc.data.sync.SyncScheduler
@@ -83,11 +87,15 @@ private fun ScopedListWidgetContent(data: ScopedWidgetData, context: Context) {
     Column(
         modifier = GlanceModifier.fillMaxSize()
             .background(ColorProvider(Color.White))
-            .clickable(actionStartActivity<MainActivity>())
             .padding(12.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        Text(title, style = TextStyle(fontSize = 18.sp))
+        val titleModifier = data.scopeId?.let { scopeId ->
+            GlanceModifier.clickable(
+                actionStartActivity(widgetIntent(context, scopeId)),
+            )
+        } ?: GlanceModifier
+        Text(title, modifier = titleModifier, style = TextStyle(fontSize = 18.sp))
         Spacer(GlanceModifier.height(6.dp))
         if (data.tasks.isEmpty()) {
             Text(
@@ -101,16 +109,24 @@ private fun ScopedListWidgetContent(data: ScopedWidgetData, context: Context) {
                     verticalAlignment = Alignment.Top,
                 ) {
                     if (data.canComplete) {
-                        CheckBox(
-                            checked = false,
-                            onCheckedChange = actionRunCallback<CompleteTaskAction>(
-                                actionParametersOf(CompleteTaskAction.taskUidKey to task.uid),
+                        Box(
+                            modifier = GlanceModifier.size(34.dp).clickable(
+                                actionRunCallback<CompleteTaskAction>(
+                                    actionParametersOf(CompleteTaskAction.taskUidKey to task.uid),
+                                ),
                             ),
-                        )
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text("☐", style = TextStyle(fontSize = 18.sp))
+                        }
                     } else {
-                        Text("☐", style = TextStyle(fontSize = 16.sp))
+                        Text("☐", modifier = GlanceModifier.size(34.dp), style = TextStyle(fontSize = 18.sp))
                     }
-                    Column(modifier = GlanceModifier.padding(start = 8.dp)) {
+                    Column(
+                        modifier = GlanceModifier.padding(start = 8.dp).clickable(
+                            actionStartActivity(widgetIntent(context, task.listId, task.uid)),
+                        ),
+                    ) {
                         Text(task.title, maxLines = 2, style = TextStyle(fontSize = 14.sp))
                         val detail = task.due?.let { "${task.listName} · ${it.widgetLabel(language)}" } ?: task.listName
                         if (detail.isNotBlank()) {
@@ -154,6 +170,13 @@ class CompleteTaskAction : ActionCallback {
         val taskUidKey = ActionParameters.Key<String>("task_uid")
     }
 }
+
+private fun widgetIntent(context: Context, listId: String, taskUid: String? = null): Intent =
+    Intent(context, MainActivity::class.java).apply {
+        putExtra(EXTRA_LIST_ID, listId)
+        if (taskUid != null) putExtra(EXTRA_TASK_UID, taskUid)
+        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+    }
 
 private fun Due.widgetLabel(language: de.todonc.data.settings.AppLanguage): String {
     val locale = AppStrings.locale(language)

@@ -9,6 +9,7 @@ import java.time.LocalDateTime
 
 data class WidgetTask(
     val uid: String,
+    val listId: String,
     val title: String,
     val listName: String,
     val due: Due?,
@@ -35,6 +36,7 @@ data class ScopedWidgetData(
     val tasks: List<WidgetTask>,
     val listName: String? = null,
     val canComplete: Boolean = true,
+    val scopeId: String? = null,
 )
 
 data class WidgetData(
@@ -60,7 +62,7 @@ data class WidgetData(
             val widgetTasks = sortOpenTasks(openTasks)
                 .take(TASK_LIMIT)
                 .map { task ->
-                    WidgetTask(task.uid, task.title, visibleById.getValue(task.listId).name, task.due)
+                    WidgetTask(task.uid, task.listId, task.title, visibleById.getValue(task.listId).name, task.due)
                 }
 
             val widgetLists = ListTreeBuilder.build(visibleLists)
@@ -112,10 +114,10 @@ data class WidgetData(
                 val widgetTasks = sortOpenTasks(selected)
                     .take(TASK_LIMIT)
                     .map { task ->
-                        WidgetTask(task.uid, task.title, byList[task.listId]?.name.orEmpty(), task.due)
+                        WidgetTask(task.uid, task.listId, task.title, byList[task.listId]?.name.orEmpty(), task.due)
                     }
                 val canComplete = selected.all { task -> byList[task.listId]?.readOnly == false }
-                return ScopedWidgetData("Mein Tag", widgetTasks, canComplete = canComplete)
+                return ScopedWidgetData("Mein Tag", widgetTasks, canComplete = canComplete, scopeId = MY_DAY_SCOPE)
             }
 
             val list = scopeId?.let(byList::get) ?: return ScopedWidgetData("", emptyList())
@@ -127,8 +129,8 @@ data class WidgetData(
             }
             val widgetTasks = sortOpenTasks(selected)
                 .take(TASK_LIMIT)
-                .map { task -> WidgetTask(task.uid, task.title, list.name, task.due) }
-            return ScopedWidgetData(list.name, widgetTasks, list.name, canComplete = !list.readOnly)
+                .map { task -> WidgetTask(task.uid, task.listId, task.title, list.name, task.due) }
+            return ScopedWidgetData(list.name, widgetTasks, list.name, canComplete = !list.readOnly, scopeId = list.listId)
         }
 
         private fun sortOpenTasks(tasks: List<Task>): List<Task> = tasks.sortedWith(
