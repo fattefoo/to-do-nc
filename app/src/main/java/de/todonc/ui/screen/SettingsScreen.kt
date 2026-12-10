@@ -142,7 +142,7 @@ fun SettingsScreen(
                         selected = settings.trashRetentionDays == days,
                         onClick = { onTrashRetentionChange(days) },
                     )
-                    Text("$days Tage")
+                    Text(if (days == 1) "1 Tag" else "$days Tage")
                 }
             }
 

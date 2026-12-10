@@ -102,7 +102,7 @@ fun TrashScreen(
             item("trash-intro") {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
                     de.todonc.ui.Text(
-                        "Gelöschte Aufgaben bleiben hier $retentionDays Tage lang gruppiert nach Liste erhalten.",
+                        "Gelöschte Aufgaben bleiben hier ${if (retentionDays == 1) "1 Tag" else "$retentionDays Tage"} lang gruppiert nach Liste erhalten.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
