@@ -73,7 +73,7 @@ Group related feature and bug work into one feature/bug branch and build/test on
 MAJOR.MINOR.PATCH+dev+XYZ
 ```
 
-`XYZ` is `featureCount * 100 + bugCount`, padded to three digits. For example, one feature and one bug produces `1.6.7+dev+101`. The starting state on this branch is **`1.6.7+dev+001`** (feature count 0, bug count 1).
+`XYZ` is `featureCount * 100 + bugCount`, padded to three digits. For example, one feature and one bug produces `1.6.7+dev+101`. The starting state on this branch is **`1.6.7+dev+101`** (feature count 1, bug count 1).
 
 The Android `versionCode` is `major * 1_000_000 + minor * 10_000 + patch * 100 + devCode`, where `devCode` is zero on `main` and the combined counter elsewhere. Use `:app:printVersion` to verify the calculated name and code.
 
