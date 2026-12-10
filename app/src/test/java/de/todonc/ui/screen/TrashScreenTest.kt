@@ -1,6 +1,8 @@
 package de.todonc.ui.screen
 
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -50,5 +52,24 @@ class TrashScreenTest {
         composeRule.onNodeWithText("Endgültig löschen?").assertExists()
         composeRule.onNodeWithText("Endgültig löschen").performClick()
         assertTrue(permanentlyDeleted?.uid == task.uid)
+    }
+
+    @Test
+    fun trashGroupsCollapseAndExpandTheirTasks() {
+        composeRule.setContent {
+            TrashScreen(
+                state = TrashUiState(groups = listOf(TrashGroup("list", "Einkauf", listOf(task)))),
+                retentionDays = 30,
+                onBack = {},
+                onRestore = {},
+                onDeletePermanently = {},
+            )
+        }
+
+        composeRule.onNodeWithText("Alte Aufgabe").assertExists()
+        composeRule.onNodeWithText("Einkauf").performClick()
+        composeRule.onAllNodesWithText("Alte Aufgabe").assertCountEquals(0)
+        composeRule.onNodeWithText("Einkauf").performClick()
+        composeRule.onNodeWithText("Alte Aufgabe").assertExists()
     }
 }

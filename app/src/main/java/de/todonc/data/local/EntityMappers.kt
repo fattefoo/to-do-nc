@@ -99,12 +99,12 @@ fun Task.toEntity(): TaskEntity {
 
 fun TaskListEntity.toDomain(): TaskList = TaskList(
     listId, href, name, color, order, parentListId, ownerPrincipal, ownerName,
-    readOnly, shared, ctag, syncToken, lastSyncAt, isMyDay, memberCount,
+    readOnly, shared, ctag, syncToken, lastSyncAt, isMyDay, memberCount, deletedAt,
 )
 
 fun TaskList.toEntity(): TaskListEntity = TaskListEntity(
     listId, href, name, color, order, parentListId, ownerPrincipal, ownerName,
-    readOnly, shared, ctag, syncToken, lastSyncAt, isMyDay, memberCount,
+    readOnly, shared, ctag, syncToken, lastSyncAt, isMyDay, memberCount, deletedAt,
 )
 
 fun PendingOpEntity.toDomain(): PendingOp = PendingOp(id, type, listId, taskUid, payload, attempts, createdAt)

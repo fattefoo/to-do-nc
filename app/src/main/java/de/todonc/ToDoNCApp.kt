@@ -136,14 +136,13 @@ class AppContainer(
         applicationContext,
         ToDoNCDatabase::class.java,
         this.databaseName,
-    ).addMigrations(ToDoNCDatabase.MIGRATION_1_2, ToDoNCDatabase.MIGRATION_2_3, ToDoNCDatabase.MIGRATION_3_4, ToDoNCDatabase.MIGRATION_4_5).build()
+    ).addMigrations(ToDoNCDatabase.MIGRATION_1_2, ToDoNCDatabase.MIGRATION_2_3, ToDoNCDatabase.MIGRATION_3_4, ToDoNCDatabase.MIGRATION_4_5, ToDoNCDatabase.MIGRATION_5_6).build()
     val httpClient: OkHttpClient = createHttpClient()
     val syncStore = RoomSyncStore(database.taskListDao(), database.taskDao(), database.pendingOpDao())
     val syncStatusStore = SyncStatusStore(applicationContext)
     val settingsStore = SettingsStore(applicationContext)
     val reminderScheduler = ReminderScheduler(applicationContext)
     val taskRepository = TaskRepository(database.taskListDao(), database.taskDao(), syncStore, reminderScheduler)
-    val trashRepository = TrashRepository(database.taskDao(), database.taskListDao(), taskRepository)
     val attachmentRepository = AttachmentRepository(applicationContext, credentialStore, httpClient)
     val sessionManager = SessionManager(
         credentialStore,
@@ -165,6 +164,7 @@ class AppContainer(
         },
     )
     val listRepository = ListRepository(syncStore, sessionManager, { sessionManager.sync() }, reminderScheduler)
+    val trashRepository = TrashRepository(database.taskDao(), database.taskListDao(), taskRepository, listRepository)
     val sharingRepository = SharingRepository(
         database.taskListDao(), database.shareDao(), sessionManager, sessionManager,
         sync = { sessionManager.sync() },

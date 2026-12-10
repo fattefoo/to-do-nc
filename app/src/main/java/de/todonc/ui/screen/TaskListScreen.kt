@@ -590,7 +590,7 @@ private fun SortBar(
 
 @Composable
 private fun AddTaskFab(onClick: () -> Unit) {
-    androidx.compose.material3.FloatingActionButton(onClick = onClick) {
+    androidx.compose.material3.FloatingActionButton(onClick = onClick, modifier = Modifier.testTag("add-task-fab")) {
         Icon(Icons.Default.Add, contentDescription = t("Neue Aufgabe"))
     }
 }

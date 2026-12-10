@@ -59,6 +59,38 @@ class TrashViewModel(
         }
     }
 
+    fun restoreGroup(listId: String) {
+        viewModelScope.launch {
+            try {
+                repository.restoreGroup(listId)
+                _events.value = TrashUiState(message = "Liste wiederhergestellt")
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                _events.value = TrashUiState(
+                    message = failure.message ?: "Liste konnte nicht wiederhergestellt werden",
+                    isError = true,
+                )
+            }
+        }
+    }
+
+    fun deleteGroupPermanently(listId: String) {
+        viewModelScope.launch {
+            try {
+                repository.deleteGroupPermanently(listId)
+                _events.value = TrashUiState(message = "Liste endgültig gelöscht")
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                _events.value = TrashUiState(
+                    message = failure.message ?: "Liste konnte nicht gelöscht werden",
+                    isError = true,
+                )
+            }
+        }
+    }
+
     fun deletePermanently(task: Task) {
         viewModelScope.launch {
             try {

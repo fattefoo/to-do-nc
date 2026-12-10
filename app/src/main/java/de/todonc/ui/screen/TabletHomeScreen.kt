@@ -1,6 +1,5 @@
 package de.todonc.ui.screen
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -8,15 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,7 +17,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -105,14 +95,13 @@ fun TabletHomeScreen(
             container.listRepository,
         ),
     )
-    var composerOpen by remember { mutableStateOf(false) }
-    LaunchedEffect(selected) { composerOpen = false }
-
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val leftWidth = if (maxWidth >= 1000.dp) 380.dp else 340.dp
         Column(Modifier.fillMaxSize()) {
-            Row(Modifier.weight(1f).fillMaxWidth()) {
-                Box(Modifier.width(leftWidth).fillMaxHeight()) {
+            TabletTwoPaneLayout(
+                leftWidth = leftWidth,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                leftContent = {
                     MainScreen(
                     state = mainState,
                     shareState = shareState,
@@ -142,52 +131,34 @@ fun TabletHomeScreen(
                     selectedListId = selected.listId,
                     selectedFilter = selected.filter.takeIf { selected.listId == null },
                 )
-            }
-                VerticalDivider(Modifier.fillMaxHeight())
-                Box(Modifier.weight(1f).fillMaxHeight()) {
+                },
+                detailContent = { showAddFab ->
                     TabletDetailPane(
                         container = container,
                         scope = selected,
                         viewModel = detailViewModel,
+                        showAddFab = showAddFab,
                         onCreateTask = onCreateTask,
                         onOpenTask = onOpenTask,
                         onListGone = { selected = TabletScope.forFilter(TaskViewFilter.MY_DAY) },
                     )
-                }
-            }
-            if (composerOpen) {
-                QuickAddTaskComposer(
-                    onDismiss = { composerOpen = false },
-                    onAdd = detailViewModel::addQuickTask,
-                    modifier = Modifier.imePadding(),
-                )
-            } else {
-                TabletAddBar(onClick = { composerOpen = true })
-            }
+                },
+            )
         }
     }
 }
 
 @Composable
-private fun TabletAddBar(onClick: () -> Unit) {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-        tonalElevation = 1.dp,
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth()
-                .clickable(onClick = onClick)
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Default.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            Text(
-                "Aufgabe hinzufügen",
-                modifier = Modifier.padding(start = 12.dp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyLarge,
-            )
-        }
+internal fun TabletTwoPaneLayout(
+    leftWidth: androidx.compose.ui.unit.Dp,
+    modifier: Modifier = Modifier,
+    leftContent: @Composable () -> Unit,
+    detailContent: @Composable (showAddFab: Boolean) -> Unit,
+) {
+    Row(modifier) {
+        Box(Modifier.width(leftWidth).fillMaxHeight()) { leftContent() }
+        VerticalDivider(Modifier.fillMaxHeight())
+        Box(Modifier.weight(1f).fillMaxHeight()) { detailContent(true) }
     }
 }
 
@@ -196,6 +167,7 @@ private fun TabletDetailPane(
     container: AppContainer,
     scope: TabletScope,
     viewModel: TaskListViewModel,
+    showAddFab: Boolean,
     onCreateTask: (String) -> Unit,
     onOpenTask: (Task) -> Unit,
     onListGone: () -> Unit,
@@ -209,7 +181,7 @@ private fun TabletDetailPane(
         state = state,
         onBack = {},
         showBack = false,
-        showAddFab = false,
+        showAddFab = showAddFab,
         onCreateTask = onCreateTask,
         onQuickAddTask = viewModel::addQuickTask,
         onOpenTask = onOpenTask,

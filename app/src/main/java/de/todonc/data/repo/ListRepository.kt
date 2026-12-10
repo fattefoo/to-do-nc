@@ -7,6 +7,7 @@ import de.todonc.domain.model.TaskList
 import de.todonc.domain.validation.ListTreeValidator
 import de.todonc.domain.validation.TaskListValidator
 import java.util.UUID
+import java.time.Instant
 
 interface ListCalendarApi {
     suspend fun createList(name: String, color: String, metadata: ListMetadata): String
@@ -92,14 +93,29 @@ class ListRepository(
 
     suspend fun deleteList(listId: String) {
         val list = writableList(listId)
-        require(store.getLists().none { it.parentListId == listId }) {
+        require(store.getListsIncludingTrash().none { it.parentListId == listId }) {
             "Verschiebe oder lösche zuerst die Unterlisten."
         }
-        val taskUids = store.getTasks().filter { it.listId == listId }.map { it.uid }
+        val taskUids = store.getTasksIncludingTrash().filter { it.listId == listId }.map { it.uid }
         api.deleteList(list)
-        store.deleteList(listId)
+        store.markListDeleted(listId, Instant.now())
         taskUids.forEach { reminderScheduler?.cancel(it) }
         runSync()
+    }
+
+    suspend fun restoreDeletedList(listId: String): TaskList {
+        val list = store.getListIncludingTrash(listId)
+            ?: error("Die gelöschte Liste ist nicht mehr verfügbar.")
+        if (list.deletedAt == null) return list
+        val href = api.createList(
+            list.name,
+            list.color,
+            ListMetadata(listId = list.listId, parentListId = list.parentListId),
+        )
+        val restored = list.copy(href = href, deletedAt = null)
+        store.restoreList(restored)
+        runSync()
+        return restored
     }
 
     private suspend fun update(listId: String, transform: suspend (TaskList) -> Pair<TaskList, ListChanges>) {

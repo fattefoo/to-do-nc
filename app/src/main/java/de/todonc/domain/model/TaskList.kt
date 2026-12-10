@@ -16,4 +16,5 @@ data class TaskList(
     val lastSyncAt: java.time.Instant? = null,
     val isMyDay: Boolean = false,
     val memberCount: Int = 0,
+    val deletedAt: java.time.Instant? = null,
 )

@@ -43,6 +43,40 @@ class ToDoNCDatabaseMigrationTest {
     }
 
     @Test
+    fun versionFiveDatabaseAddsListDeletedAtIndexAndPreservesRows() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val helper = FrameworkSQLiteOpenHelperFactory().create(
+            SupportSQLiteOpenHelper.Configuration.builder(context)
+                .name(null)
+                .callback(object : SupportSQLiteOpenHelper.Callback(5) {
+                    override fun onCreate(db: SupportSQLiteDatabase) {
+                        db.execSQL("CREATE TABLE task_lists (listId TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL)")
+                        db.execSQL("INSERT INTO task_lists (listId, name) VALUES ('kept-list', 'Preserved')")
+                    }
+
+                    override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+                })
+                .build(),
+        )
+        try {
+            val database = helper.writableDatabase
+            ToDoNCDatabase.MIGRATION_5_6.migrate(database)
+            database.query("SELECT name, deletedAt FROM task_lists WHERE listId = 'kept-list'").use { cursor ->
+                check(cursor.moveToFirst())
+                assertEquals("Preserved", cursor.getString(0))
+                assertEquals(null, cursor.getString(1))
+            }
+            database.query("PRAGMA index_list(task_lists)").use { cursor ->
+                var foundIndex = false
+                while (cursor.moveToNext()) foundIndex = foundIndex || cursor.getString(1) == "index_task_lists_deletedAt"
+                assertEquals(true, foundIndex)
+            }
+        } finally {
+            helper.close()
+        }
+    }
+
+    @Test
     fun versionThreeDatabaseMigratesAttachmentsWithEmptyListDefault() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val helper = FrameworkSQLiteOpenHelperFactory().create(

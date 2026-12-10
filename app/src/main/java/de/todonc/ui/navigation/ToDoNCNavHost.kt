@@ -215,6 +215,8 @@ fun ToDoNCNavHost(container: AppContainer, widgetTarget: WidgetTarget? = null) {
                     onBack = { navController.popBackStack() },
                     onRestore = trashViewModel::restore,
                     onDeletePermanently = trashViewModel::deletePermanently,
+                    onRestoreGroup = trashViewModel::restoreGroup,
+                    onDeleteGroupPermanently = trashViewModel::deleteGroupPermanently,
                 )
             }
             composable(TASK_LIST, arguments = listOf(navArgument("listId") { type = NavType.StringType })) { entry ->

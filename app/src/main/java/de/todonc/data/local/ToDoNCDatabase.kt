@@ -27,7 +27,7 @@ import de.todonc.data.local.entity.TaskListEntity
         MyDayEntryEntity::class,
         PendingOpEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -62,6 +62,13 @@ abstract class ToDoNCDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE tasks ADD COLUMN deletedAt TEXT")
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_tasks_deletedAt ON tasks(deletedAt)")
+            }
+        }
+
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE task_lists ADD COLUMN deletedAt TEXT")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_task_lists_deletedAt ON task_lists(deletedAt)")
             }
         }
     }

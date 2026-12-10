@@ -2,6 +2,7 @@ package de.todonc.ui.screen
 
 import androidx.compose.animation.core.animate
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
@@ -22,10 +23,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -39,6 +45,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -68,9 +75,13 @@ fun TrashScreen(
     onBack: () -> Unit,
     onRestore: (Task) -> Unit,
     onDeletePermanently: (Task) -> Unit,
+    onRestoreGroup: (String) -> Unit = {},
+    onDeleteGroupPermanently: (String) -> Unit = {},
 ) {
     val snackbar = remember { SnackbarHostState() }
     var confirmDelete by remember { mutableStateOf<Task?>(null) }
+    var confirmDeleteGroup by remember { mutableStateOf<TrashGroup?>(null) }
+    var expandedGroups by rememberSaveable { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
 
     LaunchedEffect(events?.message) {
         events?.message?.let {
@@ -127,14 +138,24 @@ fun TrashScreen(
             } else {
                 state.groups.forEach { group ->
                     item("trash-group-${group.listId}") {
-                        TrashGroupHeader(group)
-                    }
-                    items(group.tasks, key = { it.uid }) { task ->
-                        TrashTaskRow(
-                            task = task,
-                            onRestore = { onRestore(task) },
-                            onRequestDelete = { confirmDelete = task },
+                        TrashGroupHeader(
+                            group = group,
+                            expanded = expandedGroups[group.listId] ?: true,
+                            onToggleExpanded = {
+                                expandedGroups = expandedGroups + (group.listId to !(expandedGroups[group.listId] ?: true))
+                            },
+                            onRestoreGroup = { onRestoreGroup(group.listId) },
+                            onRequestDeleteGroup = { confirmDeleteGroup = group },
                         )
+                    }
+                    if (expandedGroups[group.listId] ?: true) {
+                        items(group.tasks, key = { it.uid }) { task ->
+                            TrashTaskRow(
+                                task = task,
+                                onRestore = { onRestore(task) },
+                                onRequestDelete = { confirmDelete = task },
+                            )
+                        }
                     }
                 }
             }
@@ -157,16 +178,46 @@ fun TrashScreen(
             },
         )
     }
+
+    confirmDeleteGroup?.let { group ->
+        AlertDialog(
+            onDismissRequest = { confirmDeleteGroup = null },
+            title = { de.todonc.ui.Text("Liste endgültig löschen?") },
+            text = { de.todonc.ui.Text("„${group.listName}“ und alle Aufgaben im Papierkorb werden dauerhaft entfernt. Das kann nicht rückgängig gemacht werden.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDeleteGroup = null
+                    onDeleteGroupPermanently(group.listId)
+                }) { de.todonc.ui.Text("Endgültig löschen") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDeleteGroup = null }) { de.todonc.ui.Text("Abbrechen") }
+            },
+        )
+    }
 }
 
 @Composable
-private fun TrashGroupHeader(group: TrashGroup) {
+private fun TrashGroupHeader(
+    group: TrashGroup,
+    expanded: Boolean,
+    onToggleExpanded: () -> Unit,
+    onRestoreGroup: () -> Unit,
+    onRequestDeleteGroup: () -> Unit,
+) {
+    var menuExpanded by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth()
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .clickable(onClick = onToggleExpanded)
+            .padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        Icon(
+            imageVector = if (expanded) Icons.Default.KeyboardArrowDown else Icons.Default.KeyboardArrowRight,
+            contentDescription = if (expanded) "Gruppe einklappen" else "Gruppe ausklappen",
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         de.todonc.ui.Text(
             group.listName,
             modifier = Modifier.weight(1f),
@@ -178,6 +229,26 @@ private fun TrashGroupHeader(group: TrashGroup) {
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (group.isDeletedList) {
+            Box {
+                IconButton(
+                    onClick = { menuExpanded = true },
+                    modifier = Modifier.testTag("trash-group-actions-${group.listId}"),
+                ) {
+                    Icon(Icons.Default.MoreVert, contentDescription = "Aktionen für ${group.listName}")
+                }
+                DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                    DropdownMenuItem(
+                        text = { de.todonc.ui.Text("Liste wiederherstellen") },
+                        onClick = { menuExpanded = false; onRestoreGroup() },
+                    )
+                    DropdownMenuItem(
+                        text = { de.todonc.ui.Text("Endgültig löschen") },
+                        onClick = { menuExpanded = false; onRequestDeleteGroup() },
+                    )
+                }
+            }
+        }
     }
 }
 

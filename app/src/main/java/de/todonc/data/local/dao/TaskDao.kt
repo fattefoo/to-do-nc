@@ -52,6 +52,9 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE deletedAt IS NULL")
     suspend fun getAll(): List<TaskEntity>
 
+    @Query("SELECT * FROM tasks")
+    suspend fun getAllIncludingTrash(): List<TaskEntity>
+
     @Query("SELECT * FROM tasks WHERE deletedAt IS NOT NULL ORDER BY deletedAt DESC, title COLLATE NOCASE")
     fun observeTrash(): Flow<List<TaskEntity>>
 
@@ -87,6 +90,9 @@ interface TaskDao {
 
     @Query("UPDATE tasks SET deletedAt = :deletedAt WHERE uid = :uid")
     suspend fun markDeleted(uid: String, deletedAt: java.time.Instant)
+
+    @Query("UPDATE tasks SET deletedAt = :deletedAt WHERE listId = :listId")
+    suspend fun markListDeleted(listId: String, deletedAt: java.time.Instant)
 
     @Query("UPDATE tasks SET deletedAt = NULL WHERE uid = :uid")
     suspend fun markRestored(uid: String)
