@@ -107,6 +107,26 @@ class TaskScreensTest {
     }
 
     @Test
+    fun quickAddTimingRowStartsAtCheckboxLeftEdge() {
+        val list = TaskList("list", "/list/", "Einkauf", "#3366FF", 0)
+        composeRule.setContent {
+            TaskListScreen(
+                state = TaskListUiState(title = list.name, list = list, lists = listOf(list), filter = TaskViewFilter.LIST),
+                onBack = {}, onCreateTask = {}, onOpenTask = {}, onComplete = { _, _ -> },
+                onDelete = {}, onUndoDelete = {},
+            )
+        }
+
+        composeRule.onNodeWithContentDescription("Neue Aufgabe").performClick()
+
+        val checkboxLeft = composeRule.onNodeWithTag("quick-add-checkbox")
+            .fetchSemanticsNode().boundsInRoot.left
+        val timingRowLeft = composeRule.onNodeWithTag("quick-add-timing-row")
+            .fetchSemanticsNode().boundsInRoot.left
+        assertEquals(checkboxLeft, timingRowLeft, 0f)
+    }
+
+    @Test
     fun quickAddMenusContainRequiredOptionsAndCanSetValues() {
         val list = TaskList("list", "/list/", "Einkauf", "#3366FF", 0)
         var addedDue: Due? = null

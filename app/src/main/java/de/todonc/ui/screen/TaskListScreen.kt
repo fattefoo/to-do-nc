@@ -638,7 +638,7 @@ internal fun QuickAddTaskComposer(
                     Icons.Default.RadioButtonUnchecked,
                     contentDescription = t("Noch nicht erledigt"),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 14.dp).size(24.dp),
+                    modifier = Modifier.padding(horizontal = 14.dp).size(24.dp).testTag("quick-add-checkbox"),
                 )
                 BasicTextField(
                     value = title,
@@ -678,11 +678,15 @@ internal fun QuickAddTaskComposer(
                 }
             }
             Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 52.dp, top = 2.dp, bottom = 2.dp),
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                    .padding(start = 14.dp, top = 2.dp, bottom = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TaskTimingOption(TaskTimingKind.DUE, due, reminder, rrule, { due = it }, { reminder = it }, { rrule = it }, compact = true, tagOverride = "quick-add-due")
+                TaskTimingOption(
+                    TaskTimingKind.DUE, due, reminder, rrule, { due = it }, { reminder = it }, { rrule = it },
+                    compact = true, modifier = Modifier.testTag("quick-add-timing-row"), tagOverride = "quick-add-due",
+                )
                 TaskTimingOption(TaskTimingKind.REMINDER, due, reminder, rrule, { due = it }, { reminder = it }, { rrule = it }, compact = true, tagOverride = "quick-add-reminder")
                 TaskTimingOption(TaskTimingKind.REPEAT, due, reminder, rrule, { due = it }, { reminder = it }, { rrule = it }, compact = true, tagOverride = "quick-add-repeat")
             }
