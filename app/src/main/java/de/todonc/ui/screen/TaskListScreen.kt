@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -68,6 +69,7 @@ import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
@@ -204,6 +206,7 @@ fun TaskListScreen(
     onSync: () -> Unit = {},
     onQuickAddTask: suspend (String, Due?, Reminder?, String?) -> Boolean = { _, _, _, _ -> false },
     onQuickAddRequested: (() -> Unit)? = null,
+    showQuickAddTimingOptions: Boolean? = null,
 ) {
     var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
     var completedExpanded by remember(state.title) { mutableStateOf(true) }
@@ -310,6 +313,7 @@ fun TaskListScreen(
                     onDismiss = { composerOpen = false },
                     onAdd = onQuickAddTask,
                     modifier = Modifier.imePadding(),
+                    showTimingOptions = showQuickAddTimingOptions,
                 )
             }
         },
@@ -607,6 +611,7 @@ internal fun QuickAddTaskComposer(
     onDismiss: () -> Unit,
     onAdd: suspend (String, Due?, Reminder?, String?) -> Boolean,
     modifier: Modifier = Modifier,
+    showTimingOptions: Boolean? = null,
 ) {
     var title by remember { mutableStateOf("") }
     var due by remember { mutableStateOf<Due?>(null) }
@@ -616,6 +621,7 @@ internal fun QuickAddTaskComposer(
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val scope = rememberCoroutineScope()
+    val timingOptionsVisible = showTimingOptions ?: androidx.compose.foundation.layout.WindowInsets.isImeVisible
 
     fun dismiss() {
         keyboard?.hide()
@@ -636,7 +642,7 @@ internal fun QuickAddTaskComposer(
     Surface(
         modifier = modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp).testTag("quick-add-composer"),
         shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+        color = quickAddComposerSurfaceColor(MaterialTheme.colorScheme),
         tonalElevation = 2.dp,
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp)) {
@@ -684,23 +690,27 @@ internal fun QuickAddTaskComposer(
                     Icon(Icons.Default.Close, contentDescription = t("Composer schließen"))
                 }
             }
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-                    .padding(start = 14.dp, top = 2.dp, bottom = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TaskTimingOption(
-                    TaskTimingKind.DUE, due, reminder, rrule, { due = it }, { reminder = it }, { rrule = it },
-                    compact = true, modifier = Modifier.testTag("quick-add-timing-row"), tagOverride = "quick-add-due",
-                )
-                TaskTimingOption(TaskTimingKind.REMINDER, due, reminder, rrule, { due = it }, { reminder = it }, { rrule = it }, compact = true, tagOverride = "quick-add-reminder")
-                TaskTimingOption(TaskTimingKind.REPEAT, due, reminder, rrule, { due = it }, { reminder = it }, { rrule = it }, compact = true, tagOverride = "quick-add-repeat")
+            if (timingOptionsVisible) {
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                        .padding(start = 14.dp, top = 2.dp, bottom = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TaskTimingOption(
+                        TaskTimingKind.DUE, due, reminder, rrule, { due = it }, { reminder = it }, { rrule = it },
+                        compact = true, modifier = Modifier.testTag("quick-add-timing-row"), tagOverride = "quick-add-due",
+                    )
+                    TaskTimingOption(TaskTimingKind.REMINDER, due, reminder, rrule, { due = it }, { reminder = it }, { rrule = it }, compact = true, tagOverride = "quick-add-reminder")
+                    TaskTimingOption(TaskTimingKind.REPEAT, due, reminder, rrule, { due = it }, { reminder = it }, { rrule = it }, compact = true, tagOverride = "quick-add-repeat")
+                }
             }
         }
     }
 
 }
+
+internal fun quickAddComposerSurfaceColor(colorScheme: ColorScheme): Color = colorScheme.surfaceContainerHigh
 
 internal fun quickAddNextWeek(today: LocalDate): LocalDate = today.plusDays(6)
 
