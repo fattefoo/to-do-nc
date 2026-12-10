@@ -2,11 +2,11 @@ package de.todonc.ui.screen
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
@@ -17,12 +17,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import de.todonc.AppContainer
 import de.todonc.data.sync.SyncScheduler
+import de.todonc.domain.model.Due
+import de.todonc.domain.model.Reminder
 import de.todonc.domain.model.Task
 import de.todonc.domain.model.TaskList
 import kotlinx.coroutines.launch
@@ -95,14 +99,20 @@ fun TabletHomeScreen(
             container.listRepository,
         ),
     )
+    var composerOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(selected) {
+        composerOpen = false
+    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val leftWidth = if (maxWidth >= 1000.dp) 380.dp else 340.dp
-        Column(Modifier.fillMaxSize()) {
-            TabletTwoPaneLayout(
-                leftWidth = leftWidth,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                leftContent = {
-                    MainScreen(
+        TabletHomeLayout(
+            leftWidth = leftWidth,
+            composerOpen = composerOpen,
+            onQuickAddRequested = { composerOpen = true },
+            onDismissComposer = { composerOpen = false },
+            onAddTask = detailViewModel::addQuickTask,
+            leftContent = {
+                MainScreen(
                     state = mainState,
                     shareState = shareState,
                     lists = lists,
@@ -131,18 +141,47 @@ fun TabletHomeScreen(
                     selectedListId = selected.listId,
                     selectedFilter = selected.filter.takeIf { selected.listId == null },
                 )
-                },
-                detailContent = { showAddFab ->
-                    TabletDetailPane(
-                        container = container,
-                        scope = selected,
-                        viewModel = detailViewModel,
-                        showAddFab = showAddFab,
-                        onCreateTask = onCreateTask,
-                        onOpenTask = onOpenTask,
-                        onListGone = { selected = TabletScope.forFilter(TaskViewFilter.MY_DAY) },
-                    )
-                },
+            },
+            detailContent = { showAddFab, onQuickAddRequested ->
+                TabletDetailPane(
+                    container = container,
+                    scope = selected,
+                    viewModel = detailViewModel,
+                    showAddFab = showAddFab,
+                    onQuickAddRequested = onQuickAddRequested,
+                    onCreateTask = onCreateTask,
+                    onOpenTask = onOpenTask,
+                    onListGone = { selected = TabletScope.forFilter(TaskViewFilter.MY_DAY) },
+                )
+            },
+        )
+    }
+}
+
+@Composable
+internal fun TabletHomeLayout(
+    leftWidth: androidx.compose.ui.unit.Dp,
+    composerOpen: Boolean,
+    onQuickAddRequested: () -> Unit,
+    onDismissComposer: () -> Unit,
+    onAddTask: suspend (String, Due?, Reminder?, String?) -> Boolean,
+    leftContent: @Composable () -> Unit,
+    detailContent: @Composable (showAddFab: Boolean, onQuickAddRequested: () -> Unit) -> Unit,
+) {
+    Box(Modifier.fillMaxSize().testTag("tablet-home-layout")) {
+        TabletTwoPaneLayout(
+            leftWidth = leftWidth,
+            modifier = Modifier.fillMaxSize(),
+            leftContent = leftContent,
+            detailContent = { showAddFab ->
+                detailContent(showAddFab && !composerOpen, onQuickAddRequested)
+            },
+        )
+        if (composerOpen) {
+            QuickAddTaskComposer(
+                onDismiss = onDismissComposer,
+                onAdd = onAddTask,
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().imePadding(),
             )
         }
     }
@@ -168,6 +207,7 @@ private fun TabletDetailPane(
     scope: TabletScope,
     viewModel: TaskListViewModel,
     showAddFab: Boolean,
+    onQuickAddRequested: () -> Unit,
     onCreateTask: (String) -> Unit,
     onOpenTask: (Task) -> Unit,
     onListGone: () -> Unit,
@@ -182,6 +222,7 @@ private fun TabletDetailPane(
         onBack = {},
         showBack = false,
         showAddFab = showAddFab,
+        onQuickAddRequested = onQuickAddRequested,
         onCreateTask = onCreateTask,
         onQuickAddTask = viewModel::addQuickTask,
         onOpenTask = onOpenTask,

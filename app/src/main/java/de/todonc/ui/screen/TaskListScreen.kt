@@ -203,6 +203,7 @@ fun TaskListScreen(
     onPrintList: () -> Unit = {},
     onSync: () -> Unit = {},
     onQuickAddTask: suspend (String, Due?, Reminder?, String?) -> Boolean = { _, _, _, _ -> false },
+    onQuickAddRequested: (() -> Unit)? = null,
 ) {
     var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
     var completedExpanded by remember(state.title) { mutableStateOf(true) }
@@ -304,7 +305,7 @@ fun TaskListScreen(
         },
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
-            if (composerOpen) {
+            if (composerOpen && onQuickAddRequested == null) {
                 QuickAddTaskComposer(
                     onDismiss = { composerOpen = false },
                     onAdd = onQuickAddTask,
@@ -315,7 +316,10 @@ fun TaskListScreen(
         floatingActionButton = {
             if (showAddFab && !composerOpen && (canWriteList || (list == null && state.lists.any { !it.readOnly }))) {
                 AddTaskFab(
-                    onClick = { composerOpen = true },
+                    onClick = {
+                        if (onQuickAddRequested != null) onQuickAddRequested()
+                        else composerOpen = true
+                    },
                 )
             }
         },
@@ -335,7 +339,10 @@ fun TaskListScreen(
                     modifier = Modifier.weight(1f),
                     message = if (state.filter == TaskViewFilter.MY_DAY) "Für heute ist noch nichts geplant" else "Keine offenen Aufgaben",
                     canWrite = canWriteList,
-                    onCreate = { composerOpen = true },
+                    onCreate = {
+                        if (onQuickAddRequested != null) onQuickAddRequested()
+                        else composerOpen = true
+                    },
                 )
             } else {
                 LazyColumn(

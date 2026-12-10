@@ -107,6 +107,29 @@ class TaskScreensTest {
     }
 
     @Test
+    fun phoneTaskListKeepsInternalComposerWhenQuickAddCallbackIsNull() {
+        val list = TaskList("phone-list", "/list/", "Einkauf", "#3366FF", 0)
+        composeRule.setContent {
+            TaskListScreen(
+                state = TaskListUiState(title = list.name, list = list, lists = listOf(list), filter = TaskViewFilter.LIST),
+                onBack = {},
+                onCreateTask = {},
+                onOpenTask = {},
+                onComplete = { _, _ -> },
+                onDelete = {},
+                onUndoDelete = {},
+                onQuickAddRequested = null,
+            )
+        }
+
+        composeRule.onNodeWithTag("add-task-fab").performClick()
+
+        composeRule.onNodeWithTag("quick-add-composer").assertIsDisplayed()
+        composeRule.onNodeWithTag("quick-add-title").assertIsFocused()
+        composeRule.onNodeWithTag("add-task-fab").assertDoesNotExist()
+    }
+
+    @Test
     fun quickAddTimingRowStartsAtCheckboxLeftEdge() {
         val list = TaskList("list", "/list/", "Einkauf", "#3366FF", 0)
         composeRule.setContent {
