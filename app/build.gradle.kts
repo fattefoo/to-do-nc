@@ -27,8 +27,8 @@ android {
         applicationId = "de.todonc"
         minSdk = 26
         targetSdk = 36
-        versionCode = 14
-        versionName = "1.6.3"
+        versionCode = 15
+        versionName = "1.6.4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
