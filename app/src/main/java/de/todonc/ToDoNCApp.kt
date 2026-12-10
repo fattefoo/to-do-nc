@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import okhttp3.OkHttpClient
 import org.conscrypt.Conscrypt
 import java.security.KeyStore
+import java.security.Security
 import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509TrustManager
@@ -91,7 +92,10 @@ class ToDoNCApp : Application() {
 private fun createHttpClient(): OkHttpClient =
     runCatching {
         val provider = Conscrypt.newProvider()
-        val sslContext = SSLContext.getInstance("TLS", provider)
+        if (Security.getProvider(provider.name) == null) {
+            Security.insertProviderAt(provider, 1)
+        }
+        val sslContext = SSLContext.getInstance("TLS", provider.name)
         sslContext.init(null, null, null)
         val trustManagerFactory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
         trustManagerFactory.init(null as KeyStore?)
