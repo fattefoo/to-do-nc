@@ -44,6 +44,9 @@ import de.todonc.ui.screen.TaskListScreen
 import de.todonc.ui.screen.TaskListViewModel
 import de.todonc.ui.screen.TaskListViewModelFactory
 import de.todonc.ui.screen.TabletHomeScreen
+import de.todonc.ui.screen.TrashScreen
+import de.todonc.ui.screen.TrashViewModel
+import de.todonc.ui.screen.TrashViewModelFactory
 import de.todonc.ui.screen.TaskViewFilter
 import kotlinx.coroutines.launch
 
@@ -55,6 +58,7 @@ private const val SMART_VIEW = "smart-view/{filter}"
 private const val TASK_DETAIL = "task-detail/{listId}?taskUid={taskUid}"
 private const val SEARCH = "search"
 private const val SETTINGS = "settings"
+private const val TRASH = "trash"
 
 @Composable
 fun ToDoNCNavHost(container: AppContainer, widgetTarget: WidgetTarget? = null) {
@@ -123,6 +127,7 @@ fun ToDoNCNavHost(container: AppContainer, widgetTarget: WidgetTarget? = null) {
                         onOpenSettings = { navController.navigate(SETTINGS) },
                         onAddAccount = { navController.navigate(LOGIN) },
                         onManageAccounts = { navController.navigate(ACCOUNTS) },
+                        onOpenTrash = { navController.navigate(TRASH) },
                         onCreateTask = { listId -> navController.navigate("task-detail/$listId") },
                         onOpenTask = { task -> navController.navigate("task-detail/${task.listId}?taskUid=${task.uid}") },
                     )
@@ -154,6 +159,8 @@ fun ToDoNCNavHost(container: AppContainer, widgetTarget: WidgetTarget? = null) {
                         onSearchPrincipals = mainViewModel::searchPrincipals,
                         onShare = mainViewModel::shareList,
                         onUnshare = mainViewModel::unshareList,
+                        trashCount = mainViewModel.trashCount.collectAsState().value,
+                        onOpenTrash = { navController.navigate(TRASH) },
                     )
                 }
             }
@@ -181,6 +188,7 @@ fun ToDoNCNavHost(container: AppContainer, widgetTarget: WidgetTarget? = null) {
             }
             composable(SETTINGS) {
                 val settingsViewModel: SettingsViewModel = viewModel(factory = SettingsViewModelFactory(container))
+                val settingsScope = rememberCoroutineScope()
                 SettingsScreen(
                     settings = container.settingsStore.settings.collectAsState().value,
                     syncStatus = container.syncStatusStore.status.collectAsState().value,
@@ -189,6 +197,26 @@ fun ToDoNCNavHost(container: AppContainer, widgetTarget: WidgetTarget? = null) {
                     onThemeChange = container.settingsStore::setThemeMode,
                     onDynamicColorChange = container.settingsStore::setDynamicColor,
                     onLanguageChange = container.settingsStore::setLanguage,
+                    onTrashRetentionChange = { days ->
+                        container.settingsStore.setTrashRetentionDays(days)
+                        settingsScope.launch { container.trashRepository.purgeExpired(days) }
+                    },
+                )
+            }
+            composable(TRASH) {
+                val trashViewModel: TrashViewModel = viewModel(
+                    factory = TrashViewModelFactory(container.trashRepository, container.settingsStore),
+                )
+                TrashScreen(
+                    state = trashViewModel.state.collectAsState().value,
+                    retentionDays = trashViewModel.retentionDays.collectAsState().value,
+                    events = trashViewModel.events.collectAsState().value,
+                    onEventsShown = trashViewModel::clearEvents,
+                    onBack = { navController.popBackStack() },
+                    onRestore = trashViewModel::restore,
+                    onDeletePermanently = trashViewModel::deletePermanently,
+                    onRestoreGroup = trashViewModel::restoreGroup,
+                    onDeleteGroupPermanently = trashViewModel::deleteGroupPermanently,
                 )
             }
             composable(TASK_LIST, arguments = listOf(navArgument("listId") { type = NavType.StringType })) { entry ->

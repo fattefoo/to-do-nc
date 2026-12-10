@@ -1,0 +1,82 @@
+# GitFlow and Android versioning
+
+## Branch model
+
+- `main` is the release branch. It receives changes from `dev` only after the user explicitly approves the merge.
+- `dev` is the integration branch.
+- `feature/<theme>` and `bug/<theme>` are short-lived work branches created from `dev`. A branch may bundle related work across the same theme, code area, and tests.
+- The orchestrator is the only one who pushes. Never force-push or rewrite `main` or `dev`.
+
+Create a feature or bug branch from the latest `dev`:
+
+```bash
+git switch dev
+git pull --ff-only
+git switch -c feature/my-theme
+# or
+git switch -c bug/my-theme
+```
+
+## Pull requests
+
+Every up-merge must go through a pull request; never directly push or merge a branch into
+its target branch.
+
+- `feature/*` or `bug/*` → `dev`: create a PR. Hermes/OpenCode may review it and merge it
+  after checks pass, including self-review.
+- `dev` → `main`: create a PR, but do not merge until the user explicitly approves. Do not
+  create a release, tag, or upload without that approval.
+
+Only the orchestrator pushes branches. Do not push directly from feature/bug work unless
+directed by the orchestrator.
+
+Every PR body must include concise bullet lists of all new/changed features and fixed bugs.
+Link each item to its user story or bug report when available. Otherwise, give every
+change a stable unique identifier (`FEAT-...`, `BUG-...`, GitHub issue number, or commit
+SHA); never leave a change without an identifier. Include the same identifiers in the
+merge commit message.
+
+Use a real merge commit, not squash or rebase. Include the PR number and all identifiers:
+
+```text
+Merge PR #123: <short summary> [FEAT-...] [BUG-...]
+```
+
+Example PR body:
+
+```markdown
+## Features
+- [FEAT-123](https://example.com/story/123) Add task reminders
+
+## Fixed bugs
+- [BUG-456](https://example.com/bug/456) Keep completed tasks after restart
+
+## Identifiers
+- FEAT-123 / BUG-456
+```
+
+Example merge commit:
+
+```text
+Merge PR #123: Add task reminders and preserve completed tasks [FEAT-123] [BUG-456]
+```
+
+## Bundled work and counters
+
+Group related feature and bug work into one feature/bug branch and build/test once for the bundle, not after each individual item. Increment `featureCount` for a feature bundle and `bugCount` for a bug bundle in `gradle/version.properties` on that feature/bug branch. When the bundle is merged, update the corresponding counts on `dev` so its counters reflect the integrated work. `featureCount` is 0–9 and `bugCount` is 0–99; the combined counter resets only as part of an explicitly coordinated version update.
+
+## Version scheme
+
+`gradle/version.properties` stores the numeric `MAJOR.MINOR.PATCH` base version, the `releaseVersion` override, and the feature/bug counters. The current dev/feature line is **`1.4.2+dev+206`**, and the corresponding `main` release is **`1.5.6`**. On `main`, the app uses `releaseVersion` with no development suffix. On every other branch, it uses `baseVersion` and the counters:
+
+```text
+MAJOR.MINOR.PATCH+dev+XYZ
+```
+
+`XYZ` is `featureCount * 100 + bugCount`, padded to three digits. For example, two features and six bugs produces `1.4.2+dev+206`. Post-1.4.2 commits are integrated through `dev` and merged to `main` as the 1.5.6 release.
+
+The Android `versionCode` uses the selected version's components: `major * 1_000_000 + minor * 10_000 + patch * 100 + devCode`, where `devCode` is zero on `main` and the combined counter elsewhere. Use `:app:printVersion` to verify the calculated name and code.
+
+## Release approval gate
+
+Merge `dev` into `main` only after the user's explicit approval. **Never create a GitHub release, tag or upload without the user's explicit approval.** Do not force-push or rewrite either long-lived branch.

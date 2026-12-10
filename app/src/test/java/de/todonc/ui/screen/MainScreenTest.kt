@@ -104,6 +104,7 @@ class MainScreenTest {
                 onOpenList = { opened = it },
             )
         }
+        composeRule.onNodeWithTag("list-tree").performScrollToNode(hasText("Family"))
         composeRule.onAllNodesWithText("Family").assertCountEquals(1)
         composeRule.onNodeWithTag("list-tree").performScrollToNode(hasText("Geteilt"))
         composeRule.onNodeWithText("Nur Lesen").assertDoesNotExist()
@@ -122,8 +123,29 @@ class MainScreenTest {
             MainScreen(lists = listOf(list), accountName = "Testkonto", onSync = {})
         }
 
+        composeRule.onNodeWithTag("list-tree").performScrollToNode(hasText("Privat"))
         composeRule.onNodeWithText("Privat").assertExists()
         composeRule.onAllNodesWithContentDescription("Geteilt").assertCountEquals(0)
+    }
+
+    @Test
+    fun trashEntryIsAlwaysVisibleAboveSyncStatusAndOpensTrash() {
+        var opened = false
+        composeRule.setContent {
+            MainScreen(
+                lists = emptyList(),
+                accountName = "Testkonto",
+                onSync = {},
+                trashCount = 3,
+                onOpenTrash = { opened = true },
+            )
+        }
+
+        composeRule.onNodeWithTag("trash-entry").assertExists()
+        composeRule.onNodeWithText("Papierkorb").assertExists()
+        composeRule.onNodeWithText("3").assertExists()
+        composeRule.onNodeWithTag("trash-entry").performClick()
+        assert(opened)
     }
 
     @Test
@@ -169,6 +191,7 @@ class MainScreenTest {
         composeRule.onNodeWithContentDescription("Farbe #E91E63").assertExists()
         composeRule.onNodeWithText("Anlegen").performClick()
 
+        composeRule.onNodeWithTag("list-tree").performScrollToNode(hasText("Einkauf"))
         composeRule.onAllNodesWithText("Einkauf").assertCountEquals(1)
         assertEquals(Triple("Einkauf", "#E91E63", null), created)
         assertEquals(null, lists.single().parentListId)

@@ -24,6 +24,7 @@ interface SyncWorkerDependencies {
     fun createRunner(credentials: AccountCredentials): SyncRunner
     fun enqueueReminderReschedule() = Unit
     suspend fun updateWidgets() = Unit
+    suspend fun purgeTrash() = Unit
 }
 
 private class AppSyncWorkerDependencies(context: Context) : SyncWorkerDependencies {
@@ -40,6 +41,9 @@ private class AppSyncWorkerDependencies(context: Context) : SyncWorkerDependenci
     override fun enqueueReminderReschedule() = ReminderRescheduleWork.enqueue(container.applicationContext)
 
     override suspend fun updateWidgets() = WidgetUpdater.update(container.applicationContext)
+
+    override suspend fun purgeTrash() =
+        container.trashRepository.purgeExpired(container.settingsStore.settings.value.trashRetentionDays)
 }
 
 class SyncWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
@@ -52,6 +56,7 @@ class SyncWorker(context: Context, parameters: WorkerParameters) : CoroutineWork
         store.markStarted()
         return try {
             val summary = dependencies.createRunner(credentials).sync()
+            dependencies.purgeTrash()
             dependencies.enqueueReminderReschedule()
             if (summary.failures > 0) {
                 store.markFailed("Synchronisierung teilweise fehlgeschlagen")

@@ -41,6 +41,15 @@ class SettingsStoreTest {
     }
 
     @Test
+    fun trashRetentionDefaultsToThirtyDaysAndIsPersisted() {
+        val store = SettingsStore(context)
+        assertEquals(30, store.settings.value.trashRetentionDays)
+        store.setTrashRetentionDays(7)
+
+        assertEquals(7, SettingsStore(context).settings.value.trashRetentionDays)
+    }
+
+    @Test
     fun languageChangeIsPersisted() {
         val store = SettingsStore(context)
         store.setLanguage(AppLanguage.PORTUGUESE)

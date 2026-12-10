@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
@@ -86,6 +87,7 @@ class TaskScreensTest {
                 onBack = {}, onCreateTask = {}, onOpenTask = {}, onComplete = { _, _ -> },
                 onDelete = {}, onUndoDelete = {},
                 onQuickAddTask = { title, _, _, _ -> addedTitle = title; true },
+                showQuickAddTimingOptions = true,
             )
         }
 
@@ -107,6 +109,74 @@ class TaskScreensTest {
     }
 
     @Test
+    fun quickAddComposerUsesOpaqueSurfaceAndCollapsesTimingOptions() {
+        var showTimingOptions by mutableStateOf(true)
+        var surfaceAlpha = 0f
+        composeRule.setContent {
+            surfaceAlpha = quickAddComposerSurfaceColor(MaterialTheme.colorScheme).alpha
+            QuickAddTaskComposer(
+                onDismiss = {},
+                onAdd = { _, _, _, _ -> true },
+                showTimingOptions = showTimingOptions,
+            )
+        }
+
+        composeRule.onNodeWithTag("quick-add-composer").assertIsDisplayed()
+        composeRule.onNodeWithTag("quick-add-title").assertIsDisplayed()
+        composeRule.onNodeWithTag("quick-add-timing-row").assertIsDisplayed()
+        composeRule.runOnIdle { assertEquals(1f, surfaceAlpha, 0f) }
+
+        composeRule.runOnIdle { showTimingOptions = false }
+
+        composeRule.onNodeWithTag("quick-add-title").assertIsDisplayed()
+        composeRule.onNodeWithTag("quick-add-timing-row").assertDoesNotExist()
+    }
+
+    @Test
+    fun phoneTaskListKeepsInternalComposerWhenQuickAddCallbackIsNull() {
+        val list = TaskList("phone-list", "/list/", "Einkauf", "#3366FF", 0)
+        composeRule.setContent {
+            TaskListScreen(
+                state = TaskListUiState(title = list.name, list = list, lists = listOf(list), filter = TaskViewFilter.LIST),
+                onBack = {},
+                onCreateTask = {},
+                onOpenTask = {},
+                onComplete = { _, _ -> },
+                onDelete = {},
+                onUndoDelete = {},
+                onQuickAddRequested = null,
+            )
+        }
+
+        composeRule.onNodeWithTag("add-task-fab").performClick()
+
+        composeRule.onNodeWithTag("quick-add-composer").assertIsDisplayed()
+        composeRule.onNodeWithTag("quick-add-title").assertIsFocused()
+        composeRule.onNodeWithTag("add-task-fab").assertDoesNotExist()
+    }
+
+    @Test
+    fun quickAddTimingRowStartsAtCheckboxLeftEdge() {
+        val list = TaskList("list", "/list/", "Einkauf", "#3366FF", 0)
+        composeRule.setContent {
+            TaskListScreen(
+                state = TaskListUiState(title = list.name, list = list, lists = listOf(list), filter = TaskViewFilter.LIST),
+                onBack = {}, onCreateTask = {}, onOpenTask = {}, onComplete = { _, _ -> },
+                onDelete = {}, onUndoDelete = {},
+                showQuickAddTimingOptions = true,
+            )
+        }
+
+        composeRule.onNodeWithContentDescription("Neue Aufgabe").performClick()
+
+        val checkboxLeft = composeRule.onNodeWithTag("quick-add-checkbox")
+            .fetchSemanticsNode().boundsInRoot.left
+        val timingRowLeft = composeRule.onNodeWithTag("quick-add-timing-row")
+            .fetchSemanticsNode().boundsInRoot.left
+        assertEquals(checkboxLeft, timingRowLeft, 0f)
+    }
+
+    @Test
     fun quickAddMenusContainRequiredOptionsAndCanSetValues() {
         val list = TaskList("list", "/list/", "Einkauf", "#3366FF", 0)
         var addedDue: Due? = null
@@ -123,6 +193,7 @@ class TaskScreensTest {
                     addedRrule = rrule
                     true
                 },
+                showQuickAddTimingOptions = true,
             )
         }
 

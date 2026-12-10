@@ -63,6 +63,7 @@ fun SettingsScreen(
     onThemeChange: (ThemeMode) -> Unit,
     onDynamicColorChange: (Boolean) -> Unit,
     onLanguageChange: (AppLanguage) -> Unit = {},
+    onTrashRetentionChange: (Int) -> Unit = {},
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -123,6 +124,25 @@ fun SettingsScreen(
                             data = Uri.parse("package:${context.packageName}")
                         })
                     }) { Text("Exakte Alarme einstellen") }
+                }
+            }
+
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            Text("Papierkorb", style = MaterialTheme.typography.titleLarge)
+            Text(
+                "Aufbewahrung gelöschter Aufgaben",
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            listOf(1, 7, 14, 30).forEach { days ->
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(
+                        selected = settings.trashRetentionDays == days,
+                        onClick = { onTrashRetentionChange(days) },
+                    )
+                    Text(if (days == 1) "1 Tag" else "$days Tage")
                 }
             }
 

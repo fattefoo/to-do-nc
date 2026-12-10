@@ -46,6 +46,7 @@ fun TaskEntity.toDomain(): Task = Task(
     rawIcs = rawIcs,
     href = href,
     attachments = AttachmentJson.decode(attachmentsJson),
+    deletedAt = deletedAt,
 )
 
 fun Task.toEntity(): TaskEntity {
@@ -92,17 +93,18 @@ fun Task.toEntity(): TaskEntity {
         rawIcs = rawIcs,
         href = href,
         attachmentsJson = AttachmentJson.encode(attachments),
+        deletedAt = deletedAt,
     )
 }
 
 fun TaskListEntity.toDomain(): TaskList = TaskList(
     listId, href, name, color, order, parentListId, ownerPrincipal, ownerName,
-    readOnly, shared, ctag, syncToken, lastSyncAt, isMyDay, memberCount,
+    readOnly, shared, ctag, syncToken, lastSyncAt, isMyDay, memberCount, deletedAt,
 )
 
 fun TaskList.toEntity(): TaskListEntity = TaskListEntity(
     listId, href, name, color, order, parentListId, ownerPrincipal, ownerName,
-    readOnly, shared, ctag, syncToken, lastSyncAt, isMyDay, memberCount,
+    readOnly, shared, ctag, syncToken, lastSyncAt, isMyDay, memberCount, deletedAt,
 )
 
 fun PendingOpEntity.toDomain(): PendingOp = PendingOp(id, type, listId, taskUid, payload, attempts, createdAt)

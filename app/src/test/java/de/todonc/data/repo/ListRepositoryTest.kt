@@ -87,13 +87,26 @@ class ListRepositoryTest {
     }
 
     @Test
-    fun deleteRemovesListAndPreventsDeletingParentWithChildren() = runBlocking {
+    fun deleteTrashesListAndPreventsDeletingParentWithChildren() = runBlocking {
         val parent = list("parent")
         store.upsertLists(listOf(parent, list("child", parent = parent.listId)))
         assertThrows(IllegalArgumentException::class.java) { runBlocking { repository.deleteList(parent.listId) } }
         repository.deleteList("child")
         assertFalse(store.getLists().any { it.listId == "child" })
+        assertTrue(store.getListIncludingTrash("child")?.deletedAt != null)
         assertEquals("child", api.deletedId)
+    }
+
+    @Test
+    fun serverListRefreshCannotResurrectLocalDeletedListTombstone() = runBlocking {
+        val deleted = list("deleted")
+        store.upsertLists(listOf(deleted))
+        repository.deleteList(deleted.listId)
+
+        store.upsertLists(listOf(deleted.copy(name = "Remote copy", deletedAt = null)))
+
+        assertEquals(null, store.getList(deleted.listId))
+        assertTrue(store.getListIncludingTrash(deleted.listId)?.deletedAt != null)
     }
 
     private fun list(id: String, parent: String? = null, name: String = id) = TaskList(

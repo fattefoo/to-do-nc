@@ -1,6 +1,7 @@
 package de.todonc
 
 import android.app.Application
+import android.util.Log
 import android.content.Context
 import android.content.Intent
 import androidx.room.Room
@@ -9,6 +10,7 @@ import de.todonc.data.caldav.auth.ProfileApi
 import de.todonc.data.local.ToDoNCDatabase
 import de.todonc.data.mday.MyDayRepository
 import de.todonc.data.repo.TaskRepository
+import de.todonc.data.repo.TrashRepository
 import de.todonc.data.repo.ListRepository
 import de.todonc.data.share.PrincipalSearchApi
 import de.todonc.data.share.SharingCalendarApi
@@ -33,6 +35,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import okhttp3.OkHttpClient
+import org.conscrypt.Conscrypt
+import java.security.KeyStore
+import java.security.Security
+import javax.net.ssl.SSLContext
+import javax.net.ssl.TrustManagerFactory
+import javax.net.ssl.X509TrustManager
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -76,12 +84,39 @@ class ToDoNCApp : Application() {
 
     private fun onActiveAccountReady() {
         applicationScope.launch { WidgetUpdater.update(this@ToDoNCApp) }
+        applicationScope.launch {
+            container.trashRepository.purgeExpired(container.settingsStore.settings.value.trashRetentionDays)
+        }
         if (container.credentialStore.load() != null) {
             SyncScheduler.enqueueOneTime(this)
             SyncScheduler.schedulePeriodic(this)
         }
     }
 }
+
+private fun createHttpClient(): OkHttpClient =
+    runCatching {
+        val provider = Conscrypt.newProvider()
+        if (Security.getProvider(provider.name) == null) {
+            Security.insertProviderAt(provider, 1)
+        }
+        val sslContext = SSLContext.getInstance("TLS", provider.name)
+        sslContext.init(null, null, null)
+        val trustManagerFactory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
+        trustManagerFactory.init(null as KeyStore?)
+        val trustManager = trustManagerFactory.trustManagers
+            .filterIsInstance<X509TrustManager>()
+            .firstOrNull()
+            ?: error("No X509 trust manager available")
+        OkHttpClient.Builder()
+            .sslSocketFactory(sslContext.socketFactory, trustManager)
+            .build()
+            .also { Log.i("ToDoNCTls", "OkHttp uses Conscrypt ${provider.name} TLS/PQ") }
+    }.getOrElse {
+        Log.e("ToDoNCTls", "Conscrypt initialization failed; platform TLS in use", it)
+        // Platform fallback keeps the app usable on environments where Conscrypt is unavailable.
+        OkHttpClient.Builder().build()
+    }
 
 class AppContainer(
     context: Context,
@@ -101,8 +136,8 @@ class AppContainer(
         applicationContext,
         ToDoNCDatabase::class.java,
         this.databaseName,
-    ).addMigrations(ToDoNCDatabase.MIGRATION_1_2, ToDoNCDatabase.MIGRATION_2_3, ToDoNCDatabase.MIGRATION_3_4).build()
-    val httpClient: OkHttpClient = OkHttpClient.Builder().build()
+    ).addMigrations(ToDoNCDatabase.MIGRATION_1_2, ToDoNCDatabase.MIGRATION_2_3, ToDoNCDatabase.MIGRATION_3_4, ToDoNCDatabase.MIGRATION_4_5, ToDoNCDatabase.MIGRATION_5_6).build()
+    val httpClient: OkHttpClient = createHttpClient()
     val syncStore = RoomSyncStore(database.taskListDao(), database.taskDao(), database.pendingOpDao())
     val syncStatusStore = SyncStatusStore(applicationContext)
     val settingsStore = SettingsStore(applicationContext)
@@ -129,6 +164,7 @@ class AppContainer(
         },
     )
     val listRepository = ListRepository(syncStore, sessionManager, { sessionManager.sync() }, reminderScheduler)
+    val trashRepository = TrashRepository(database.taskDao(), database.taskListDao(), taskRepository, listRepository)
     val sharingRepository = SharingRepository(
         database.taskListDao(), database.shareDao(), sessionManager, sessionManager,
         sync = { sessionManager.sync() },

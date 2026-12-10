@@ -10,14 +10,23 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface TaskListDao {
-    @Query("SELECT * FROM task_lists ORDER BY `order`, name")
+    @Query("SELECT * FROM task_lists WHERE deletedAt IS NULL ORDER BY `order`, name")
     fun observeAll(): Flow<List<TaskListEntity>>
 
-    @Query("SELECT * FROM task_lists WHERE listId = :listId")
+    @Query("SELECT * FROM task_lists ORDER BY `order`, name")
+    fun observeAllIncludingTrash(): Flow<List<TaskListEntity>>
+
+    @Query("SELECT * FROM task_lists WHERE listId = :listId AND deletedAt IS NULL")
     suspend fun getById(listId: String): TaskListEntity?
 
-    @Query("SELECT * FROM task_lists")
+    @Query("SELECT * FROM task_lists WHERE listId = :listId")
+    suspend fun getByIdIncludingTrash(listId: String): TaskListEntity?
+
+    @Query("SELECT * FROM task_lists WHERE deletedAt IS NULL")
     suspend fun getAll(): List<TaskListEntity>
+
+    @Query("SELECT * FROM task_lists")
+    suspend fun getAllIncludingTrash(): List<TaskListEntity>
 
     @Query("DELETE FROM task_lists WHERE listId = :listId")
     suspend fun deleteById(listId: String)

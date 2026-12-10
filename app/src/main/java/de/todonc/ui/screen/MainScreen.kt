@@ -26,6 +26,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -34,6 +37,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PeopleAlt
 import androidx.compose.material.icons.filled.Star
@@ -124,6 +128,8 @@ fun MainScreen(
     onUnshare: (TaskList, Share, Boolean) -> Unit = { _, _, _ -> },
     selectedListId: String? = null,
     selectedFilter: TaskViewFilter? = null,
+    trashCount: Int = 0,
+    onOpenTrash: () -> Unit = {},
 ) {
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
@@ -153,97 +159,115 @@ fun MainScreen(
     }
     BackHandler(enabled = accountMenuOpen) { accountMenuOpen = false }
 
-    Column(Modifier.fillMaxSize()) {
-        AccountHeader(
-            name = accountName,
-            url = accountUrl,
-            expanded = accountMenuOpen,
-            onToggleAccountMenu = { accountMenuOpen = !accountMenuOpen },
-            onCloseAccountMenu = { accountMenuOpen = false },
-            onOpenSearch = onOpenSearch,
-        )
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            Scaffold(
-                modifier = Modifier.fillMaxSize(),
-                snackbarHost = { SnackbarHost(snackbar) },
-            ) { padding ->
-                PullToSync(onSync = onSync) {
-                    Column(Modifier.fillMaxSize().padding(padding)) {
-                        smartViews.forEach { (label, icon, filter) ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                                    .background(
-                                        if (selectedFilter == filter) {
-                                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
-                                        } else {
-                                            Color.Transparent
-                                        },
-                                    )
-                                    .clickable { onOpenSmartView(filter) }
-                                    .padding(horizontal = 16.dp)
-                                    .testTag("smart-view-${filter.name}"),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                            ) {
-                                Icon(icon, contentDescription = t(label), tint = MaterialTheme.colorScheme.primary)
-                                Text(label, style = MaterialTheme.typography.bodyLarge)
-                            }
+    val tree = ListTreeBuilder.build(editableLists)
+    val lastSync = state.lastSyncAt ?: lists.mapNotNull(TaskList::lastSyncAt).maxOrNull()
+    Box(Modifier.fillMaxSize()) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            snackbarHost = { SnackbarHost(snackbar) },
+        ) { padding ->
+            Column(Modifier.fillMaxSize().padding(padding).navigationBarsPadding()) {
+                PullToSync(onSync = onSync, modifier = Modifier.weight(1f)) {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize().testTag("list-tree"),
+                        contentPadding = PaddingValues(bottom = 8.dp),
+                    ) {
+                    item(key = "account-header") {
+                        AccountHeader(
+                            name = accountName,
+                            url = accountUrl,
+                            expanded = accountMenuOpen,
+                            onToggleAccountMenu = { accountMenuOpen = !accountMenuOpen },
+                            onCloseAccountMenu = { accountMenuOpen = false },
+                            onOpenSearch = onOpenSearch,
+                        )
+                    }
+                    items(smartViews, key = { it.third.name }) { (label, icon, filter) ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                .background(
+                                    if (selectedFilter == filter) {
+                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+                                    } else {
+                                        Color.Transparent
+                                    },
+                                )
+                                .clickable { onOpenSmartView(filter) }
+                                .padding(horizontal = 16.dp)
+                                .testTag("smart-view-${filter.name}"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            Icon(icon, contentDescription = t(label), tint = MaterialTheme.colorScheme.primary)
+                            de.todonc.ui.Text(label, style = MaterialTheme.typography.bodyLarge)
                         }
-                        if (!exactAlarmAllowed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    }
+                    if (!exactAlarmAllowed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        item(key = "alarm-warning") {
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Text("Erinnerungen können sich ohne exakte Alarme verzögern.", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                                de.todonc.ui.Text("Erinnerungen können sich ohne exakte Alarme verzögern.", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
                                 TextButton(onClick = {
                                     val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
                                         data = Uri.parse("package:${context.packageName}")
                                     }
                                     context.startActivity(intent)
-                                }) { Text("Einstellungen") }
+                                }) { de.todonc.ui.Text("Einstellungen") }
                             }
                         }
+                    }
+                    item(key = "lists-header") {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text("Listen", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                            de.todonc.ui.Text("Listen", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                             TextButton(onClick = { dialog = ListDialog.Create }) {
                                 Icon(Icons.Default.Add, contentDescription = null)
-                                Text("Neue Liste")
+                                de.todonc.ui.Text("Neue Liste")
                             }
                         }
-                        if (editableLists.isEmpty()) {
+                    }
+                    if (editableLists.isEmpty()) {
+                        item(key = "no-lists") {
                             Column(
                                 modifier = Modifier.fillMaxWidth().padding(24.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Text("Noch keine Listen", style = MaterialTheme.typography.titleMedium)
-                                Text("Deine Nextcloud-Listen erscheinen hier nach der Synchronisierung.")
+                                de.todonc.ui.Text("Noch keine Listen", style = MaterialTheme.typography.titleMedium)
+                                de.todonc.ui.Text("Deine Nextcloud-Listen erscheinen hier nach der Synchronisierung.")
                             }
-                        } else {
-                            ListTree(
-                                lists = editableLists,
+                        }
+                    } else {
+                        items(tree, key = { it.list.listId }) { item ->
+                            ListTreeItemRow(
+                                item = item,
                                 openTaskCounts = openTaskCounts,
                                 selectedListId = selectedListId,
-                                modifier = Modifier.weight(1f),
                                 onOpenList = onOpenList,
                             )
                         }
-                        val lastSync = state.lastSyncAt ?: lists.mapNotNull(TaskList::lastSyncAt).maxOrNull()
-                        SyncStatus(state.copy(lastSyncAt = lastSync))
+                    }
                     }
                 }
+                TrashEntryRow(
+                    count = trashCount,
+                    onClick = onOpenTrash,
+                )
+                SyncStatus(state.copy(lastSyncAt = lastSync))
             }
-            AccountMenuOverlay(
-                visible = accountMenuOpen,
-                onAddAccount = { accountMenuOpen = false; onAddAccount() },
-                onManageAccounts = { accountMenuOpen = false; onManageAccounts() },
-                onOpenSettings = { accountMenuOpen = false; onOpenSettings() },
-            )
         }
+        AccountMenuOverlay(
+            visible = accountMenuOpen,
+            onAddAccount = { accountMenuOpen = false; onAddAccount() },
+            onManageAccounts = { accountMenuOpen = false; onManageAccounts() },
+            onOpenSettings = { accountMenuOpen = false; onOpenSettings() },
+        )
     }
 
     dialog?.let { active ->
@@ -310,42 +334,55 @@ private fun List<TaskList>.hasDescendants(list: TaskList): Boolean {
 }
 
 @Composable
-private fun ListTree(
-    lists: List<TaskList>,
+private fun ListTreeItemRow(
+    item: de.todonc.ui.list.ListTreeItem,
     openTaskCounts: Map<String, Int>,
-    modifier: Modifier = Modifier,
-    onOpenList: (TaskList) -> Unit = {},
-    selectedListId: String? = null,
+    selectedListId: String?,
+    onOpenList: (TaskList) -> Unit,
 ) {
-    val tree = ListTreeBuilder.build(lists.filterNot(TaskList::readOnly))
-    LazyColumn(modifier = modifier.testTag("list-tree")) {
-        items(tree, key = { it.list.listId }) { item ->
-            val color = runCatching { Color(android.graphics.Color.parseColor(item.list.color)) }
-                .getOrDefault(MaterialTheme.colorScheme.primary)
-            Row(
-                modifier = Modifier.fillMaxWidth()
-                    .heightIn(min = 60.dp)
-                    .background(
-                        if (selectedListId == item.list.listId) {
-                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
-                        } else {
-                            Color.Transparent
-                        },
-                    )
-                    .clickable { onOpenList(item.list) }
-                    .padding(start = (16 + item.depth * 20).dp, end = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Icon(Icons.Default.Checklist, contentDescription = null, tint = color)
-                Text(item.list.name, modifier = Modifier.weight(1f), color = color, style = MaterialTheme.typography.bodyLarge)
-                if (item.list.shared) {
-                    Icon(Icons.Default.PeopleAlt, contentDescription = t("Geteilt"), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                openTaskCounts[item.list.listId]?.takeIf { it > 0 }?.let { count ->
-                    Text(count.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-                }
-            }
+    val color = runCatching { Color(android.graphics.Color.parseColor(item.list.color)) }
+        .getOrDefault(MaterialTheme.colorScheme.primary)
+    Row(
+        modifier = Modifier.fillMaxWidth()
+            .heightIn(min = 60.dp)
+            .background(
+                if (selectedListId == item.list.listId) {
+                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+                } else {
+                    Color.Transparent
+                },
+            )
+            .clickable { onOpenList(item.list) }
+            .padding(start = (16 + item.depth * 20).dp, end = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(Icons.Default.Checklist, contentDescription = null, tint = color)
+        de.todonc.ui.Text(item.list.name, modifier = Modifier.weight(1f), color = color, style = MaterialTheme.typography.bodyLarge)
+        if (item.list.shared) {
+            Icon(Icons.Default.PeopleAlt, contentDescription = t("Geteilt"), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        openTaskCounts[item.list.listId]?.takeIf { it > 0 }?.let { count ->
+            de.todonc.ui.Text(count.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+@Composable
+private fun TrashEntryRow(count: Int, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp)
+            .testTag("trash-entry"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        de.todonc.ui.Text("Papierkorb", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        if (count > 0) {
+            de.todonc.ui.Text(count.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         }
     }
 }
