@@ -33,6 +33,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import okhttp3.OkHttpClient
+import org.conscrypt.Conscrypt
+import java.security.KeyStore
+import javax.net.ssl.SSLContext
+import javax.net.ssl.TrustManagerFactory
+import javax.net.ssl.X509TrustManager
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -83,6 +88,25 @@ class ToDoNCApp : Application() {
     }
 }
 
+private fun createHttpClient(): OkHttpClient =
+    runCatching {
+        val provider = Conscrypt.newProvider()
+        val sslContext = SSLContext.getInstance("TLS", provider)
+        sslContext.init(null, null, null)
+        val trustManagerFactory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
+        trustManagerFactory.init(null as KeyStore?)
+        val trustManager = trustManagerFactory.trustManagers
+            .filterIsInstance<X509TrustManager>()
+            .firstOrNull()
+            ?: error("No X509 trust manager available")
+        OkHttpClient.Builder()
+            .sslSocketFactory(sslContext.socketFactory, trustManager)
+            .build()
+    }.getOrElse {
+        // Platform fallback keeps the app usable on environments where Conscrypt is unavailable.
+        OkHttpClient.Builder().build()
+    }
+
 class AppContainer(
     context: Context,
     databaseName: String? = null,
@@ -102,7 +126,7 @@ class AppContainer(
         ToDoNCDatabase::class.java,
         this.databaseName,
     ).addMigrations(ToDoNCDatabase.MIGRATION_1_2, ToDoNCDatabase.MIGRATION_2_3, ToDoNCDatabase.MIGRATION_3_4).build()
-    val httpClient: OkHttpClient = OkHttpClient.Builder().build()
+    val httpClient: OkHttpClient = createHttpClient()
     val syncStore = RoomSyncStore(database.taskListDao(), database.taskDao(), database.pendingOpDao())
     val syncStatusStore = SyncStatusStore(applicationContext)
     val settingsStore = SettingsStore(applicationContext)

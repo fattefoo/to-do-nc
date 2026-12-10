@@ -27,8 +27,8 @@ android {
         applicationId = "de.todonc"
         minSdk = 26
         targetSdk = 36
-        versionCode = 9
-        versionName = "1.4.2"
+        versionCode = 10
+        versionName = "1.5.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -95,6 +95,7 @@ dependencies {
     implementation(libs.ical4j)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.okhttp)
+    implementation(libs.conscrypt.android)
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.reorderable)
     implementation(libs.androidx.glance.appwidget)
@@ -111,4 +112,13 @@ dependencies {
     testImplementation(libs.androidx.work.testing)
     testImplementation(libs.androidx.compose.ui.test.junit4)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
+}
+
+// Conscrypt ships Android native libraries only. Robolectric/JVM unit tests cannot load
+// conscrypt_jni, so exclude it from the unit-test runtime; the app catches the unavailable
+// provider and falls back to the platform TLS stack there.
+configurations.configureEach {
+    if (name == "debugUnitTestRuntimeClasspath" || name == "releaseUnitTestRuntimeClasspath") {
+        exclude(group = "org.conscrypt", module = "conscrypt-android")
+    }
 }
