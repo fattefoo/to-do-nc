@@ -17,16 +17,49 @@ git switch -c feature/my-theme
 git switch -c bug/my-theme
 ```
 
-After the bundled work is complete and verified, integrate it into `dev`:
+## Pull requests
 
-```bash
-git switch dev
-git pull --ff-only
-git merge --no-ff feature/my-theme
-# or: git merge --no-ff bug/my-theme
+Every up-merge must go through a pull request; never directly push or merge a branch into
+its target branch.
+
+- `feature/*` or `bug/*` → `dev`: create a PR. Hermes/OpenCode may review it and merge it
+  after checks pass, including self-review.
+- `dev` → `main`: create a PR, but do not merge until the user explicitly approves. Do not
+  create a release, tag, or upload without that approval.
+
+Only the orchestrator pushes branches. Do not push directly from feature/bug work unless
+directed by the orchestrator.
+
+Every PR body must include concise bullet lists of all new/changed features and fixed bugs.
+Link each item to its user story or bug report when available. Otherwise, give every
+change a stable unique identifier (`FEAT-...`, `BUG-...`, GitHub issue number, or commit
+SHA); never leave a change without an identifier. Include the same identifiers in the
+merge commit message.
+
+Use a real merge commit, not squash or rebase. Include the PR number and all identifiers:
+
+```text
+Merge PR #123: <short summary> [FEAT-...] [BUG-...]
 ```
 
-Only the orchestrator pushes branches. Do not push directly from feature/bug work unless directed by the orchestrator.
+Example PR body:
+
+```markdown
+## Features
+- [FEAT-123](https://example.com/story/123) Add task reminders
+
+## Fixed bugs
+- [BUG-456](https://example.com/bug/456) Keep completed tasks after restart
+
+## Identifiers
+- FEAT-123 / BUG-456
+```
+
+Example merge commit:
+
+```text
+Merge PR #123: Add task reminders and preserve completed tasks [FEAT-123] [BUG-456]
+```
 
 ## Bundled work and counters
 
