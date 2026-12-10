@@ -67,15 +67,15 @@ Group related feature and bug work into one feature/bug branch and build/test on
 
 ## Version scheme
 
-`gradle/version.properties` stores the numeric `MAJOR.MINOR.PATCH` base version and the feature/bug counters. On `main`, the app version is the base version with no development suffix. On every other branch it is:
+`gradle/version.properties` stores the numeric `MAJOR.MINOR.PATCH` base version, the `releaseVersion` override, and the feature/bug counters. The current dev/feature line is **`1.4.2+dev+206`**, and the corresponding `main` release is **`1.5.6`**. On `main`, the app uses `releaseVersion` with no development suffix. On every other branch, it uses `baseVersion` and the counters:
 
 ```text
 MAJOR.MINOR.PATCH+dev+XYZ
 ```
 
-`XYZ` is `featureCount * 100 + bugCount`, padded to three digits. For example, one feature and one bug produces `1.6.7+dev+101`. The starting state on this branch is **`1.6.7+dev+101`** (feature count 1, bug count 1).
+`XYZ` is `featureCount * 100 + bugCount`, padded to three digits. For example, two features and six bugs produces `1.4.2+dev+206`. Post-1.4.2 commits are integrated through `dev` and merged to `main` as the 1.5.6 release.
 
-The Android `versionCode` is `major * 1_000_000 + minor * 10_000 + patch * 100 + devCode`, where `devCode` is zero on `main` and the combined counter elsewhere. Use `:app:printVersion` to verify the calculated name and code.
+The Android `versionCode` uses the selected version's components: `major * 1_000_000 + minor * 10_000 + patch * 100 + devCode`, where `devCode` is zero on `main` and the combined counter elsewhere. Use `:app:printVersion` to verify the calculated name and code.
 
 ## Release approval gate
 

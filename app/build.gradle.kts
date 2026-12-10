@@ -11,10 +11,18 @@ val baseVersion = versionProperties.getProperty("baseVersion")
 require(Regex("\\d+\\.\\d+\\.\\d+").matches(baseVersion)) {
     "Invalid baseVersion '$baseVersion': expected exactly MAJOR.MINOR.PATCH with numeric components"
 }
-val versionComponents = baseVersion.split('.').map { component ->
-    component.toLongOrNull()
-        ?: error("Invalid baseVersion '$baseVersion': components must fit in a 64-bit integer")
+val releaseVersion = versionProperties.getProperty("releaseVersion")
+    ?: error("Missing releaseVersion in gradle/version.properties")
+require(Regex("\\d+\\.\\d+\\.\\d+").matches(releaseVersion)) {
+    "Invalid releaseVersion '$releaseVersion': expected exactly MAJOR.MINOR.PATCH with numeric components"
 }
+fun parseVersionComponents(versionName: String, propertyName: String) =
+    versionName.split('.').map { component ->
+        component.toLongOrNull()
+            ?: error("Invalid $propertyName '$versionName': components must fit in a 64-bit integer")
+}
+val baseVersionComponents = parseVersionComponents(baseVersion, "baseVersion")
+val releaseVersionComponents = parseVersionComponents(releaseVersion, "releaseVersion")
 
 fun readVersionCount(propertyName: String, range: IntRange): Int {
     val rawValue = versionProperties.getProperty(propertyName)
@@ -39,21 +47,23 @@ check(gitBranchProcess.waitFor() == 0 && gitBranchOutput.isNotEmpty()) {
 }
 val isMainBranch = gitBranchOutput == "main"
 val devCode = if (isMainBranch) 0 else featureCount * 100 + bugCount
+val selectedVersion = if (isMainBranch) releaseVersion else baseVersion
+val selectedVersionComponents = if (isMainBranch) releaseVersionComponents else baseVersionComponents
 val computedVersionName = if (isMainBranch) {
-    baseVersion
+    releaseVersion
 } else {
     "$baseVersion+dev+${devCode.toString().padStart(3, '0')}"
 }
 val computedVersionCodeLong = try {
     Math.addExact(
         Math.addExact(
-            Math.multiplyExact(versionComponents[0], 1_000_000L),
-            Math.multiplyExact(versionComponents[1], 10_000L)
+            Math.multiplyExact(selectedVersionComponents[0], 1_000_000L),
+            Math.multiplyExact(selectedVersionComponents[1], 10_000L)
         ),
-        Math.addExact(Math.multiplyExact(versionComponents[2], 100L), devCode.toLong())
+        Math.addExact(Math.multiplyExact(selectedVersionComponents[2], 100L), devCode.toLong())
     )
 } catch (_: ArithmeticException) {
-    error("Base version '$baseVersion' produces a versionCode outside the supported integer range")
+    error("Version '$selectedVersion' produces a versionCode outside the supported integer range")
 }
 require(computedVersionCodeLong in 1..Int.MAX_VALUE.toLong()) {
     "Computed versionCode $computedVersionCodeLong is outside Android's supported positive integer range"
