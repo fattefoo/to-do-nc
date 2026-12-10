@@ -1,5 +1,74 @@
 import java.util.Properties
 
+val versionProperties = Properties().apply {
+    val file = rootProject.file("gradle/version.properties")
+    require(file.isFile) { "Missing version properties file: ${file.path}" }
+    file.inputStream().use(::load)
+}
+
+val baseVersion = versionProperties.getProperty("baseVersion")
+    ?: error("Missing baseVersion in gradle/version.properties")
+require(Regex("\\d+\\.\\d+\\.\\d+").matches(baseVersion)) {
+    "Invalid baseVersion '$baseVersion': expected exactly MAJOR.MINOR.PATCH with numeric components"
+}
+val versionComponents = baseVersion.split('.').map { component ->
+    component.toLongOrNull()
+        ?: error("Invalid baseVersion '$baseVersion': components must fit in a 64-bit integer")
+}
+
+fun readVersionCount(propertyName: String, range: IntRange): Int {
+    val rawValue = versionProperties.getProperty(propertyName)
+        ?: error("Missing $propertyName in gradle/version.properties")
+    val value = rawValue.toIntOrNull()
+        ?: error("Invalid $propertyName '$rawValue': expected an integer from ${range.first} to ${range.last}")
+    require(value in range) {
+        "Invalid $propertyName '$rawValue': expected an integer from ${range.first} to ${range.last}"
+    }
+    return value
+}
+
+val featureCount = readVersionCount("featureCount", 0..9)
+val bugCount = readVersionCount("bugCount", 0..99)
+val gitBranchProcess = ProcessBuilder("git", "rev-parse", "--abbrev-ref", "HEAD")
+    .directory(rootProject.projectDir)
+    .redirectErrorStream(true)
+    .start()
+val gitBranchOutput = gitBranchProcess.inputStream.bufferedReader().use { it.readText() }.trim()
+check(gitBranchProcess.waitFor() == 0 && gitBranchOutput.isNotEmpty()) {
+    "Unable to detect the current Git branch with git rev-parse --abbrev-ref HEAD: $gitBranchOutput"
+}
+val isMainBranch = gitBranchOutput == "main"
+val devCode = if (isMainBranch) 0 else featureCount * 100 + bugCount
+val computedVersionName = if (isMainBranch) {
+    baseVersion
+} else {
+    "$baseVersion+dev+${devCode.toString().padStart(3, '0')}"
+}
+val computedVersionCodeLong = try {
+    Math.addExact(
+        Math.addExact(
+            Math.multiplyExact(versionComponents[0], 1_000_000L),
+            Math.multiplyExact(versionComponents[1], 10_000L)
+        ),
+        Math.addExact(Math.multiplyExact(versionComponents[2], 100L), devCode.toLong())
+    )
+} catch (_: ArithmeticException) {
+    error("Base version '$baseVersion' produces a versionCode outside the supported integer range")
+}
+require(computedVersionCodeLong in 1..Int.MAX_VALUE.toLong()) {
+    "Computed versionCode $computedVersionCodeLong is outside Android's supported positive integer range"
+}
+val computedVersionCode = computedVersionCodeLong.toInt()
+
+tasks.register("printVersion") {
+    group = "help"
+    description = "Prints the calculated Android version name and code."
+    doLast {
+        println("versionName=$computedVersionName")
+        println("versionCode=$computedVersionCode")
+    }
+}
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -27,8 +96,8 @@ android {
         applicationId = "de.todonc"
         minSdk = 26
         targetSdk = 36
-        versionCode = 18
-        versionName = "1.6.7"
+        versionCode = computedVersionCode
+        versionName = computedVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
