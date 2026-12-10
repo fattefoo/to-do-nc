@@ -29,7 +29,7 @@ import java.time.LocalDateTime
             onDelete = ForeignKey.CASCADE,
         ),
     ],
-    indices = [Index("listId"), Index("parentTaskId"), Index("status"), Index("dueDate"), Index("href")],
+    indices = [Index("listId"), Index("parentTaskId"), Index("status"), Index("dueDate"), Index("href"), Index("deletedAt")],
 )
 data class TaskEntity(
     @PrimaryKey val uid: String,
@@ -62,4 +62,5 @@ data class TaskEntity(
     val rawIcs: String?,
     val href: String? = null,
     @ColumnInfo(defaultValue = "[]") val attachmentsJson: String = "[]",
+    val deletedAt: Instant? = null,
 )

@@ -73,6 +73,7 @@ fun TabletHomeScreen(
     onManageAccounts: () -> Unit,
     onCreateTask: (String) -> Unit,
     onOpenTask: (Task) -> Unit,
+    onOpenTrash: () -> Unit,
 ) {
     val mainViewModel: MainViewModel = viewModel(factory = MainViewModelFactory(container))
     val lists by mainViewModel.lists.collectAsState()
@@ -136,6 +137,8 @@ fun TabletHomeScreen(
                     onSearchPrincipals = mainViewModel::searchPrincipals,
                     onShare = mainViewModel::shareList,
                     onUnshare = mainViewModel::unshareList,
+                    trashCount = mainViewModel.trashCount.collectAsState().value,
+                    onOpenTrash = onOpenTrash,
                     selectedListId = selected.listId,
                     selectedFilter = selected.filter.takeIf { selected.listId == null },
                 )

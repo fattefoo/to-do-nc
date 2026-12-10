@@ -45,6 +45,9 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         .map(::openTaskCountsByList)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
+    val trashCount = container.trashRepository.observeCount()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
     private val mutableState = MutableStateFlow(MainUiState())
     private val mutableShareState = MutableStateFlow(ShareDialogState())
     val shareState = mutableShareState.asStateFlow()

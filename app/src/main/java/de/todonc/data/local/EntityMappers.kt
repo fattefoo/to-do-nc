@@ -46,6 +46,7 @@ fun TaskEntity.toDomain(): Task = Task(
     rawIcs = rawIcs,
     href = href,
     attachments = AttachmentJson.decode(attachmentsJson),
+    deletedAt = deletedAt,
 )
 
 fun Task.toEntity(): TaskEntity {
@@ -92,6 +93,7 @@ fun Task.toEntity(): TaskEntity {
         rawIcs = rawIcs,
         href = href,
         attachmentsJson = AttachmentJson.encode(attachments),
+        deletedAt = deletedAt,
     )
 }
 

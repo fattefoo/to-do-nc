@@ -27,6 +27,7 @@ data class Task(
     val rawIcs: String? = null,
     val href: String? = null,
     val attachments: List<Attachment> = emptyList(),
+    val deletedAt: Instant? = null,
 ) {
     val isCompleted: Boolean get() = status == TaskStatus.COMPLETED
     val importance: Importance get() = importanceFromPriority(priority)

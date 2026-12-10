@@ -1,6 +1,7 @@
 package de.todonc
 
 import android.app.Application
+import android.util.Log
 import android.content.Context
 import android.content.Intent
 import androidx.room.Room
@@ -9,6 +10,7 @@ import de.todonc.data.caldav.auth.ProfileApi
 import de.todonc.data.local.ToDoNCDatabase
 import de.todonc.data.mday.MyDayRepository
 import de.todonc.data.repo.TaskRepository
+import de.todonc.data.repo.TrashRepository
 import de.todonc.data.repo.ListRepository
 import de.todonc.data.share.PrincipalSearchApi
 import de.todonc.data.share.SharingCalendarApi
@@ -82,6 +84,9 @@ class ToDoNCApp : Application() {
 
     private fun onActiveAccountReady() {
         applicationScope.launch { WidgetUpdater.update(this@ToDoNCApp) }
+        applicationScope.launch {
+            container.trashRepository.purgeExpired(container.settingsStore.settings.value.trashRetentionDays)
+        }
         if (container.credentialStore.load() != null) {
             SyncScheduler.enqueueOneTime(this)
             SyncScheduler.schedulePeriodic(this)
@@ -106,7 +111,9 @@ private fun createHttpClient(): OkHttpClient =
         OkHttpClient.Builder()
             .sslSocketFactory(sslContext.socketFactory, trustManager)
             .build()
+            .also { Log.i("ToDoNCTls", "OkHttp uses Conscrypt ${provider.name} TLS/PQ") }
     }.getOrElse {
+        Log.e("ToDoNCTls", "Conscrypt initialization failed; platform TLS in use", it)
         // Platform fallback keeps the app usable on environments where Conscrypt is unavailable.
         OkHttpClient.Builder().build()
     }
@@ -129,13 +136,14 @@ class AppContainer(
         applicationContext,
         ToDoNCDatabase::class.java,
         this.databaseName,
-    ).addMigrations(ToDoNCDatabase.MIGRATION_1_2, ToDoNCDatabase.MIGRATION_2_3, ToDoNCDatabase.MIGRATION_3_4).build()
+    ).addMigrations(ToDoNCDatabase.MIGRATION_1_2, ToDoNCDatabase.MIGRATION_2_3, ToDoNCDatabase.MIGRATION_3_4, ToDoNCDatabase.MIGRATION_4_5).build()
     val httpClient: OkHttpClient = createHttpClient()
     val syncStore = RoomSyncStore(database.taskListDao(), database.taskDao(), database.pendingOpDao())
     val syncStatusStore = SyncStatusStore(applicationContext)
     val settingsStore = SettingsStore(applicationContext)
     val reminderScheduler = ReminderScheduler(applicationContext)
     val taskRepository = TaskRepository(database.taskListDao(), database.taskDao(), syncStore, reminderScheduler)
+    val trashRepository = TrashRepository(database.taskDao(), database.taskListDao(), taskRepository)
     val attachmentRepository = AttachmentRepository(applicationContext, credentialStore, httpClient)
     val sessionManager = SessionManager(
         credentialStore,

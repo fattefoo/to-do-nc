@@ -16,22 +16,23 @@ data class TaskSearchRow(
 
 @Dao
 interface TaskDao {
-    @Query("SELECT * FROM tasks WHERE dueDate IS NOT NULL AND status NOT IN ('COMPLETED', 'CANCELLED') ORDER BY dueDate, sortOrder, uid")
+    @Query("SELECT * FROM tasks WHERE deletedAt IS NULL AND dueDate IS NOT NULL AND status NOT IN ('COMPLETED', 'CANCELLED') ORDER BY dueDate, sortOrder, uid")
     fun observePlanned(): Flow<List<TaskEntity>>
 
-    @Query("SELECT * FROM tasks WHERE status = 'COMPLETED' ORDER BY sortOrder, uid")
+    @Query("SELECT * FROM tasks WHERE deletedAt IS NULL AND status = 'COMPLETED' ORDER BY sortOrder, uid")
     fun observeCompleted(): Flow<List<TaskEntity>>
 
-    @Query("SELECT * FROM tasks WHERE listId = :listId ORDER BY sortOrder, uid")
+    @Query("SELECT * FROM tasks WHERE deletedAt IS NULL AND listId = :listId ORDER BY sortOrder, uid")
     fun observeByList(listId: String): Flow<List<TaskEntity>>
 
-    @Query("SELECT * FROM tasks ORDER BY sortOrder, dueDate, title COLLATE NOCASE, uid")
+    @Query("SELECT * FROM tasks WHERE deletedAt IS NULL ORDER BY sortOrder, dueDate, title COLLATE NOCASE, uid")
     fun observeAllTasks(): Flow<List<TaskEntity>>
 
     @Query("""
         SELECT tasks.*, task_lists.name AS listName
         FROM tasks INNER JOIN task_lists ON tasks.listId = task_lists.listId
-        WHERE tasks.status != 'CANCELLED'
+        WHERE tasks.deletedAt IS NULL
+          AND tasks.status != 'CANCELLED'
           AND (tasks.title LIKE '%' || :query || '%' OR COALESCE(tasks.notes, '') LIKE '%' || :query || '%')
         ORDER BY CASE WHEN tasks.status = 'COMPLETED' THEN 1 ELSE 0 END,
                  CASE WHEN tasks.dueDate IS NULL THEN 1 ELSE 0 END,
@@ -39,16 +40,25 @@ interface TaskDao {
     """)
     fun search(query: String): Flow<List<TaskSearchRow>>
 
-    @Query("SELECT * FROM tasks WHERE parentTaskId = :parentTaskId ORDER BY sortOrder, uid")
+    @Query("SELECT * FROM tasks WHERE deletedAt IS NULL AND parentTaskId = :parentTaskId ORDER BY sortOrder, uid")
     fun observeChildren(parentTaskId: String): Flow<List<TaskEntity>>
 
-    @Query("SELECT * FROM tasks WHERE uid = :uid")
+    @Query("SELECT * FROM tasks WHERE deletedAt IS NULL AND uid = :uid")
     suspend fun getById(uid: String): TaskEntity?
 
-    @Query("SELECT * FROM tasks")
+    @Query("SELECT * FROM tasks WHERE uid = :uid")
+    suspend fun getByIdIncludingTrash(uid: String): TaskEntity?
+
+    @Query("SELECT * FROM tasks WHERE deletedAt IS NULL")
     suspend fun getAll(): List<TaskEntity>
 
-    @Query("SELECT * FROM tasks WHERE href = :href LIMIT 1")
+    @Query("SELECT * FROM tasks WHERE deletedAt IS NOT NULL ORDER BY deletedAt DESC, title COLLATE NOCASE")
+    fun observeTrash(): Flow<List<TaskEntity>>
+
+    @Query("SELECT * FROM tasks WHERE deletedAt IS NOT NULL ORDER BY deletedAt DESC, title COLLATE NOCASE")
+    suspend fun getAllInTrash(): List<TaskEntity>
+
+    @Query("SELECT * FROM tasks WHERE deletedAt IS NULL AND href = :href LIMIT 1")
     suspend fun getByHref(href: String): TaskEntity?
 
     @Upsert
@@ -66,9 +76,21 @@ interface TaskDao {
     @Query("DELETE FROM tasks WHERE uid = :uid")
     suspend fun deleteById(uid: String)
 
+    @Query("DELETE FROM tasks WHERE uid = :uid AND deletedAt IS NULL")
+    suspend fun deleteByIdIfNotTrashed(uid: String)
+
     @Query("DELETE FROM tasks WHERE listId = :listId")
     suspend fun deleteByList(listId: String)
 
-    @Query("DELETE FROM tasks WHERE listId = :listId AND uid NOT IN (:retainedUids)")
+    @Query("DELETE FROM tasks WHERE deletedAt IS NULL AND listId = :listId AND uid NOT IN (:retainedUids)")
     suspend fun deleteMissingFromList(listId: String, retainedUids: List<String>)
+
+    @Query("UPDATE tasks SET deletedAt = :deletedAt WHERE uid = :uid")
+    suspend fun markDeleted(uid: String, deletedAt: java.time.Instant)
+
+    @Query("UPDATE tasks SET deletedAt = NULL WHERE uid = :uid")
+    suspend fun markRestored(uid: String)
+
+    @Query("DELETE FROM tasks WHERE deletedAt IS NOT NULL AND deletedAt <= :cutoff")
+    suspend fun deleteTrashBefore(cutoff: java.time.Instant)
 }

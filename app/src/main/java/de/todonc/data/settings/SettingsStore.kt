@@ -14,6 +14,7 @@ data class AppSettings(
     val dynamicColor: Boolean = true,
     val language: AppLanguage = AppLanguage.SYSTEM,
     val tabletScope: String = "filter:MY_DAY",
+    val trashRetentionDays: Int = 30,
 )
 
 class SettingsStore(context: Context) {
@@ -29,12 +30,17 @@ class SettingsStore(context: Context) {
 
     fun setTabletScope(scope: String) = update(mutableSettings.value.copy(tabletScope = scope))
 
+    fun setTrashRetentionDays(days: Int) = update(
+        mutableSettings.value.copy(trashRetentionDays = days.coerceIn(1, 30)),
+    )
+
     private fun update(settings: AppSettings) {
         preferences.edit()
             .putString(KEY_THEME_MODE, settings.themeMode.name)
             .putBoolean(KEY_DYNAMIC_COLOR, settings.dynamicColor)
             .putString(KEY_LANGUAGE, settings.language.name)
             .putString(KEY_TABLET_SCOPE, settings.tabletScope)
+            .putInt(KEY_TRASH_RETENTION_DAYS, settings.trashRetentionDays)
             .apply()
         mutableSettings.value = settings
     }
@@ -48,6 +54,7 @@ class SettingsStore(context: Context) {
             ?.let { runCatching { AppLanguage.valueOf(it) }.getOrNull() }
             ?: AppLanguage.SYSTEM,
         tabletScope = preferences.getString(KEY_TABLET_SCOPE, null) ?: "filter:MY_DAY",
+        trashRetentionDays = preferences.getInt(KEY_TRASH_RETENTION_DAYS, 30).coerceIn(1, 30),
     )
 
     private companion object {
@@ -56,5 +63,6 @@ class SettingsStore(context: Context) {
         const val KEY_DYNAMIC_COLOR = "dynamic_color"
         const val KEY_LANGUAGE = "language"
         const val KEY_TABLET_SCOPE = "tablet_scope"
+        const val KEY_TRASH_RETENTION_DAYS = "trash_retention_days"
     }
 }

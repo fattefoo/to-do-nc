@@ -1,0 +1,282 @@
+package de.todonc.ui.screen
+
+import androidx.compose.animation.core.animate
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.horizontalDrag
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import de.todonc.data.repo.TrashGroup
+import de.todonc.domain.model.Task
+import de.todonc.ui.t
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+
+@Composable
+fun TrashScreen(
+    state: TrashUiState,
+    retentionDays: Int,
+    events: TrashUiState? = null,
+    onEventsShown: () -> Unit = {},
+    onBack: () -> Unit,
+    onRestore: (Task) -> Unit,
+    onDeletePermanently: (Task) -> Unit,
+) {
+    val snackbar = remember { SnackbarHostState() }
+    var confirmDelete by remember { mutableStateOf<Task?>(null) }
+
+    LaunchedEffect(events?.message) {
+        events?.message?.let {
+            snackbar.showSnackbar(it)
+            onEventsShown()
+        }
+    }
+    LaunchedEffect(state.message) {
+        state.message?.let { snackbar.showSnackbar(it) }
+    }
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
+        topBar = {
+            TopAppBar(
+                title = { de.todonc.ui.Text("Papierkorb") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = t("Zurück"))
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(padding).testTag("trash-list"),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 16.dp),
+        ) {
+            item("trash-intro") {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    de.todonc.ui.Text(
+                        "Gelöschte Aufgaben bleiben hier $retentionDays Tage lang gruppiert nach Liste erhalten.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    de.todonc.ui.Text(
+                        "Nach links wischen oder das Papierkorb-Symbol verwenden, um endgültig zu löschen.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (state.groups.isEmpty()) {
+                item("trash-empty") {
+                    Column(
+                        Modifier.fillMaxWidth().padding(32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(Icons.Default.DeleteSweep, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        de.todonc.ui.Text("Der Papierkorb ist leer.")
+                    }
+                }
+            } else {
+                state.groups.forEach { group ->
+                    item("trash-group-${group.listId}") {
+                        TrashGroupHeader(group)
+                    }
+                    items(group.tasks, key = { it.uid }) { task ->
+                        TrashTaskRow(
+                            task = task,
+                            onRestore = { onRestore(task) },
+                            onRequestDelete = { confirmDelete = task },
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    confirmDelete?.let { task ->
+        AlertDialog(
+            onDismissRequest = { confirmDelete = null },
+            title = { de.todonc.ui.Text("Endgültig löschen?") },
+            text = { de.todonc.ui.Text("„${task.title}“ wird dauerhaft aus dem Papierkorb entfernt. Das kann nicht rückgängig gemacht werden.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDelete = null
+                    onDeletePermanently(task)
+                }) { de.todonc.ui.Text("Endgültig löschen") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = null }) { de.todonc.ui.Text("Abbrechen") }
+            },
+        )
+    }
+}
+
+@Composable
+private fun TrashGroupHeader(group: TrashGroup) {
+    Row(
+        Modifier.fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        de.todonc.ui.Text(
+            group.listName,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        de.todonc.ui.Text(
+            "${group.tasks.size}",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun TrashTaskRow(
+    task: Task,
+    onRestore: () -> Unit,
+    onRequestDelete: () -> Unit,
+) {
+    val currentOnRequestDelete by rememberUpdatedState(onRequestDelete)
+    val scope = rememberCoroutineScope()
+    val rowWidth = remember(task.uid) { mutableIntStateOf(0) }
+    var offsetX by remember(task.uid) { mutableFloatStateOf(0f) }
+    var settling by remember(task.uid) { mutableStateOf(false) }
+
+    Box(
+        Modifier.fillMaxWidth()
+            .testTag("trash-task-${task.uid}")
+            .onSizeChanged { rowWidth.intValue = it.width },
+    ) {
+        SwipeDeleteRevealBackground(
+            offsetX = offsetX,
+            rowWidth = rowWidth.intValue,
+            testTag = "trash-delete-strip-${task.uid}",
+            modifier = Modifier.align(Alignment.CenterEnd),
+        )
+        Row(
+            Modifier.fillMaxWidth()
+                .offset { IntOffset(offsetX.roundToInt(), 0) }
+                .background(MaterialTheme.colorScheme.surface)
+                .heightIn(min = 64.dp)
+                .pointerInput(task.uid, rowWidth.intValue) {
+                    val width = rowWidth.intValue
+                    if (width <= 0) return@pointerInput
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        if (settling) return@awaitEachGesture
+                        var slop = 0f
+                        val dragStart = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ ->
+                            slop = change.position.x - down.position.x
+                            change.consume()
+                        } ?: return@awaitEachGesture
+                        offsetX = (offsetX + slop).coerceIn(-width.toFloat(), 0f)
+                        val completed = horizontalDrag(dragStart.id) { change ->
+                            offsetX = (offsetX + change.positionChange().x).coerceIn(-width.toFloat(), 0f)
+                            change.consume()
+                        }
+                        if (completed && shouldDeleteSwipe(offsetX, width)) {
+                            settling = true
+                            scope.launch {
+                                animate(offsetX, 0f) { value, _ -> offsetX = value }
+                                settling = false
+                                currentOnRequestDelete()
+                            }
+                        } else {
+                            settling = true
+                            scope.launch {
+                                animate(offsetX, 0f) { value, _ -> offsetX = value }
+                                settling = false
+                            }
+                        }
+                    }
+                }
+                .padding(start = 16.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                de.todonc.ui.Text(
+                    task.title,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                task.deletedAt?.let {
+                    de.todonc.ui.Text(
+                        "Gelöscht: ${it.formatTrashDate()}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            IconButton(
+                onClick = onRestore,
+                modifier = Modifier.testTag("trash-restore-${task.uid}"),
+            ) {
+                Icon(Icons.Default.Restore, contentDescription = t("Wiederherstellen"))
+            }
+            IconButton(
+                onClick = onRequestDelete,
+                modifier = Modifier.testTag("trash-delete-${task.uid}"),
+            ) {
+                Icon(Icons.Default.Delete, contentDescription = t("Endgültig löschen"))
+            }
+        }
+    }
+}
+
+private fun java.time.Instant.formatTrashDate(): String =
+    java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm")
+        .withZone(java.time.ZoneId.systemDefault())
+        .format(this)

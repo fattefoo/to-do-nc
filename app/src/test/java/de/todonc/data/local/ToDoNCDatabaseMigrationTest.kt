@@ -15,6 +15,34 @@ import org.robolectric.annotation.Config
 @Config(sdk = [36])
 class ToDoNCDatabaseMigrationTest {
     @Test
+    fun versionFourDatabaseAddsNullableDeletedAtColumn() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val helper = FrameworkSQLiteOpenHelperFactory().create(
+            SupportSQLiteOpenHelper.Configuration.builder(context)
+                .name(null)
+                .callback(object : SupportSQLiteOpenHelper.Callback(4) {
+                    override fun onCreate(db: SupportSQLiteDatabase) {
+                        db.execSQL("CREATE TABLE tasks (uid TEXT NOT NULL PRIMARY KEY)")
+                        db.execSQL("INSERT INTO tasks (uid) VALUES ('task')")
+                    }
+
+                    override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+                })
+                .build(),
+        )
+        try {
+            val database = helper.writableDatabase
+            ToDoNCDatabase.MIGRATION_4_5.migrate(database)
+            database.query("SELECT deletedAt FROM tasks WHERE uid = 'task'").use { cursor ->
+                check(cursor.moveToFirst())
+                assertEquals(null, cursor.getString(0))
+            }
+        } finally {
+            helper.close()
+        }
+    }
+
+    @Test
     fun versionThreeDatabaseMigratesAttachmentsWithEmptyListDefault() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val helper = FrameworkSQLiteOpenHelperFactory().create(
