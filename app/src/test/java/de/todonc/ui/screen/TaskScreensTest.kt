@@ -2,6 +2,8 @@ package de.todonc.ui.screen
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -33,6 +35,9 @@ import de.todonc.domain.model.Task
 import de.todonc.domain.model.TaskList
 import de.todonc.domain.model.TaskStatus
 import de.todonc.data.caldav.Principal
+import de.todonc.data.security.AccountCredentials
+import de.todonc.data.security.StoredAccount
+import de.todonc.data.transfer.TransferResult
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -908,5 +913,115 @@ class TaskScreensTest {
         composeRule.onNodeWithTag("assignee-search").assertIsDisplayed()
         composeRule.onNodeWithText("Nelly").performScrollTo().performClick()
         composeRule.runOnIdle { assertEquals("Nelly", selected?.displayName) }
+    }
+
+    @Test
+    fun localListTransferMenuActionIsVisibleOnlyForWritableListInLocalMode() {
+        val list = TaskList("list", "/list/", "Einkauf", "#3366FF", 0)
+        var localMode by mutableStateOf(false)
+        var readOnly by mutableStateOf(false)
+        composeRule.setContent {
+            TaskListScreen(
+                state = TaskListUiState(title = list.name, list = list.copy(readOnly = readOnly), lists = listOf(list), filter = TaskViewFilter.LIST),
+                localMode = localMode,
+                onBack = {}, onCreateTask = {}, onOpenTask = {}, onComplete = { _, _ -> },
+                onDelete = {}, onUndoDelete = {},
+            )
+        }
+
+        composeRule.onNodeWithContentDescription("Weitere Optionen").performClick()
+        composeRule.onNodeWithText("In anderes Profil verschieben").assertDoesNotExist()
+        composeRule.runOnIdle { localMode = true }
+        composeRule.onNodeWithContentDescription("Weitere Optionen").performClick()
+        composeRule.onNodeWithText("In anderes Profil verschieben").assertIsDisplayed()
+        composeRule.onNodeWithText("In anderes Profil verschieben").assertExists()
+        composeRule.onNodeWithContentDescription("Weitere Optionen").performClick()
+        composeRule.runOnIdle { readOnly = true }
+        composeRule.onNodeWithContentDescription("Weitere Optionen").assertDoesNotExist()
+    }
+
+    @Test
+    fun transferDialogShowsTargetSelectorAndDefaultOnDeleteSwitch() {
+        val list = TaskList("list", "/list/", "Einkauf", "#3366FF", 0)
+        val credentials = AccountCredentials("https://cloud.example", "alice", "secret", "Alice")
+        composeRule.setContent {
+            TaskListScreen(
+                state = TaskListUiState(title = list.name, list = list, lists = listOf(list), filter = TaskViewFilter.LIST),
+                localMode = true,
+                transferTargets = listOf(StoredAccount(credentials.accountId, credentials)),
+                onBack = {}, onCreateTask = {}, onOpenTask = {}, onComplete = { _, _ -> },
+                onDelete = {}, onUndoDelete = {},
+            )
+        }
+
+        composeRule.onNodeWithContentDescription("Weitere Optionen").performClick()
+        composeRule.onNodeWithText("In anderes Profil verschieben").performClick()
+        composeRule.onNodeWithTag("list-transfer-title").assertIsDisplayed()
+        composeRule.onNodeWithTag("list-transfer-target-selector").assertIsDisplayed()
+        composeRule.onNodeWithTag("list-transfer-delete-source").assertIsOn()
+        composeRule.onNodeWithTag("list-transfer-target-selector").performClick()
+        composeRule.onAllNodesWithText("Alice").assertCountEquals(2)
+    }
+
+    @Test
+    fun duplicateTransferOpensRenameDialogAndResubmitsEditedTitle() {
+        val list = TaskList("list", "/list/", "Einkauf", "#3366FF", 0)
+        val credentials = AccountCredentials("https://cloud.example", "alice", "secret", "Alice")
+        var calls = 0
+        var submittedTitle: String? = null
+        var completed = false
+        composeRule.setContent {
+            TaskListScreen(
+                state = TaskListUiState(title = list.name, list = list, lists = listOf(list), filter = TaskViewFilter.LIST),
+                localMode = true,
+                transferTargets = listOf(StoredAccount(credentials.accountId, credentials)),
+                onBack = {}, onCreateTask = {}, onOpenTask = {}, onComplete = { _, _ -> },
+                onDelete = {}, onUndoDelete = {},
+                onTransferList = { _, _, title, _ ->
+                    calls++
+                    submittedTitle = title
+                    if (calls == 1) TransferResult.DuplicateListTitle(title) else TransferResult.Success("target-list")
+                },
+                onTransferComplete = { completed = it },
+            )
+        }
+
+        composeRule.onNodeWithContentDescription("Weitere Optionen").performClick()
+        composeRule.onNodeWithText("In anderes Profil verschieben").performClick()
+        composeRule.onNodeWithText("Verschieben").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Im Zielprofil gibt es bereits eine Liste mit diesem Namen. Bitte wähle einen anderen Namen.").assertIsDisplayed()
+        composeRule.onNodeWithTag("list-transfer-rename-field").performTextClearance()
+        composeRule.onNodeWithTag("list-transfer-rename-field").performTextInput("Einkauf neu")
+        composeRule.onNodeWithText("Erneut übertragen").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.runOnIdle {
+            assertEquals(2, calls)
+            assertEquals("Einkauf neu", submittedTitle)
+            assertTrue(completed)
+        }
+    }
+
+    @Test
+    fun transferCancelAndMissingTargetDoNotStartTransfer() {
+        val list = TaskList("list", "/list/", "Einkauf", "#3366FF", 0)
+        var calls = 0
+        composeRule.setContent {
+            TaskListScreen(
+                state = TaskListUiState(title = list.name, list = list, lists = listOf(list), filter = TaskViewFilter.LIST),
+                localMode = true,
+                onBack = {}, onCreateTask = {}, onOpenTask = {}, onComplete = { _, _ -> },
+                onDelete = {}, onUndoDelete = {},
+                onTransferList = { _, _, _, _ -> calls++; TransferResult.Success("unexpected") },
+            )
+        }
+
+        composeRule.onNodeWithContentDescription("Weitere Optionen").performClick()
+        composeRule.onNodeWithText("In anderes Profil verschieben").performClick()
+        composeRule.onNodeWithText("Kein Nextcloud-Profil vorhanden. Füge zuerst ein Nextcloud-Profil hinzu.").assertIsDisplayed()
+        composeRule.onNodeWithText("Verschieben").assertIsNotEnabled()
+        composeRule.onNodeWithText("Abbrechen").performClick()
+        composeRule.runOnIdle { assertEquals(0, calls) }
     }
 }

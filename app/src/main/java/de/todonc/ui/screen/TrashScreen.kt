@@ -36,6 +36,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -77,9 +78,16 @@ fun TrashScreen(
     onDeletePermanently: (Task) -> Unit,
     onRestoreGroup: (String) -> Unit = {},
     onDeleteGroupPermanently: (String) -> Unit = {},
+    showAllProfiles: Boolean = state.showAllProfiles,
+    onShowAllProfilesChange: (Boolean) -> Unit = {},
+    onRestoreFromProfile: (Task, String) -> Unit = { _, _ -> },
+    onDeleteFromProfile: (Task, String) -> Unit = { _, _ -> },
+    onRestoreGroupFromProfile: (String, String) -> Unit = { _, _ -> },
+    onDeleteGroupFromProfile: (String, String) -> Unit = { _, _ -> },
 ) {
     val snackbar = remember { SnackbarHostState() }
     var confirmDelete by remember { mutableStateOf<Task?>(null) }
+    var pendingDeleteProfileId by remember { mutableStateOf("") }
     var confirmDeleteGroup by remember { mutableStateOf<TrashGroup?>(null) }
     var expandedGroups by rememberSaveable { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
 
@@ -112,6 +120,24 @@ fun TrashScreen(
         ) {
             item("trash-intro") {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            de.todonc.ui.Text("Alle Profile anzeigen", style = MaterialTheme.typography.bodyLarge)
+                            de.todonc.ui.Text(
+                                "Diese Auswahl gilt nur für die aktuelle Sitzung.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(
+                            checked = showAllProfiles,
+                            onCheckedChange = onShowAllProfilesChange,
+                            modifier = Modifier.testTag("trash-show-all"),
+                        )
+                    }
                     de.todonc.ui.Text(
                         "Gelöschte Aufgaben bleiben hier ${if (retentionDays == 1) "1 Tag" else "$retentionDays Tage"} lang gruppiert nach Liste erhalten.",
                         style = MaterialTheme.typography.bodyMedium,
@@ -137,23 +163,35 @@ fun TrashScreen(
                 }
             } else {
                 state.groups.forEach { group ->
-                    item("trash-group-${group.listId}") {
+                    item("trash-group-${group.profileId}-${group.listId}") {
                         TrashGroupHeader(
                             group = group,
-                            expanded = expandedGroups[group.listId] ?: true,
+                            showProfile = showAllProfiles && state.groups.map { it.profileId }.distinct().size > 1,
+                            expanded = expandedGroups["${group.profileId}:${group.listId}"] ?: true,
                             onToggleExpanded = {
-                                expandedGroups = expandedGroups + (group.listId to !(expandedGroups[group.listId] ?: true))
+                                val key = "${group.profileId}:${group.listId}"
+                                expandedGroups = expandedGroups + (key to !(expandedGroups[key] ?: true))
                             },
-                            onRestoreGroup = { onRestoreGroup(group.listId) },
+                            onRestoreGroup = {
+                                if (group.profileId.isBlank()) onRestoreGroup(group.listId)
+                                else onRestoreGroupFromProfile(group.listId, group.profileId)
+                            },
                             onRequestDeleteGroup = { confirmDeleteGroup = group },
                         )
                     }
-                    if (expandedGroups[group.listId] ?: true) {
-                        items(group.tasks, key = { it.uid }) { task ->
+                    if (expandedGroups["${group.profileId}:${group.listId}"] ?: true) {
+                        items(group.tasks, key = { "${group.profileId}:${it.uid}" }) { task ->
                             TrashTaskRow(
                                 task = task,
-                                onRestore = { onRestore(task) },
-                                onRequestDelete = { confirmDelete = task },
+                                profileId = group.profileId,
+                                onRestore = {
+                                    if (group.profileId.isBlank()) onRestore(task)
+                                    else onRestoreFromProfile(task, group.profileId)
+                                },
+                                onRequestDelete = {
+                                    confirmDelete = task
+                                    pendingDeleteProfileId = group.profileId
+                                },
                             )
                         }
                     }
@@ -170,7 +208,8 @@ fun TrashScreen(
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = null
-                    onDeletePermanently(task)
+                    if (pendingDeleteProfileId.isBlank()) onDeletePermanently(task)
+                    else onDeleteFromProfile(task, pendingDeleteProfileId)
                 }) { de.todonc.ui.Text("Endgültig löschen") }
             },
             dismissButton = {
@@ -187,7 +226,8 @@ fun TrashScreen(
             confirmButton = {
                 TextButton(onClick = {
                     confirmDeleteGroup = null
-                    onDeleteGroupPermanently(group.listId)
+                    if (group.profileId.isBlank()) onDeleteGroupPermanently(group.listId)
+                    else onDeleteGroupFromProfile(group.listId, group.profileId)
                 }) { de.todonc.ui.Text("Endgültig löschen") }
             },
             dismissButton = {
@@ -200,6 +240,7 @@ fun TrashScreen(
 @Composable
 private fun TrashGroupHeader(
     group: TrashGroup,
+    showProfile: Boolean,
     expanded: Boolean,
     onToggleExpanded: () -> Unit,
     onRestoreGroup: () -> Unit,
@@ -218,12 +259,20 @@ private fun TrashGroupHeader(
             contentDescription = if (expanded) "Gruppe einklappen" else "Gruppe ausklappen",
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        de.todonc.ui.Text(
-            group.listName,
-            modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary,
-        )
+        Column(Modifier.weight(1f)) {
+            de.todonc.ui.Text(
+                group.listName,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            if (showProfile && group.profileName.isNotBlank()) {
+                de.todonc.ui.Text(
+                    group.profileName,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
         de.todonc.ui.Text(
             "${group.tasks.size}",
             style = MaterialTheme.typography.labelMedium,
@@ -255,6 +304,7 @@ private fun TrashGroupHeader(
 @Composable
 private fun TrashTaskRow(
     task: Task,
+    profileId: String,
     onRestore: () -> Unit,
     onRequestDelete: () -> Unit,
 ) {
@@ -266,13 +316,13 @@ private fun TrashTaskRow(
 
     Box(
         Modifier.fillMaxWidth()
-            .testTag("trash-task-${task.uid}")
+            .testTag("trash-task-${task.uid}${profileId.takeIf(String::isNotBlank)?.let { "-$it" }.orEmpty()}")
             .onSizeChanged { rowWidth.intValue = it.width },
     ) {
         SwipeDeleteRevealBackground(
             offsetX = offsetX,
             rowWidth = rowWidth.intValue,
-            testTag = "trash-delete-strip-${task.uid}",
+            testTag = "trash-delete-strip-${task.uid}${profileId.takeIf(String::isNotBlank)?.let { "-$it" }.orEmpty()}",
             modifier = Modifier.align(Alignment.CenterEnd),
         )
         Row(
@@ -333,13 +383,13 @@ private fun TrashTaskRow(
             }
             IconButton(
                 onClick = onRestore,
-                modifier = Modifier.testTag("trash-restore-${task.uid}"),
+                modifier = Modifier.testTag("trash-restore-${task.uid}${profileId.takeIf(String::isNotBlank)?.let { "-$it" }.orEmpty()}"),
             ) {
                 Icon(Icons.Default.Restore, contentDescription = t("Wiederherstellen"))
             }
             IconButton(
                 onClick = onRequestDelete,
-                modifier = Modifier.testTag("trash-delete-${task.uid}"),
+                modifier = Modifier.testTag("trash-delete-${task.uid}${profileId.takeIf(String::isNotBlank)?.let { "-$it" }.orEmpty()}"),
             ) {
                 Icon(Icons.Default.Delete, contentDescription = t("Endgültig löschen"))
             }

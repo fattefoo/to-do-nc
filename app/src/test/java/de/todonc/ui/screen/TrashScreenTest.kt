@@ -72,4 +72,25 @@ class TrashScreenTest {
         composeRule.onNodeWithText("Einkauf").performClick()
         composeRule.onNodeWithText("Alte Aufgabe").assertExists()
     }
+
+    @Test
+    fun sessionToggleAndProfileLabelsAreShownInCombinedMode() {
+        var toggleValue: Boolean? = null
+        val group = TrashGroup("other-list", "Archiv", listOf(task), profileId = "nextcloud", profileName = "Alice")
+        val activeGroup = TrashGroup("local-list", "Lokal", emptyList(), profileId = "local", profileName = "Lokal")
+        composeRule.setContent {
+            TrashScreen(
+                state = TrashUiState(groups = listOf(group, activeGroup), showAllProfiles = true),
+                retentionDays = 30,
+                onBack = {},
+                onRestore = {},
+                onDeletePermanently = {},
+                onShowAllProfilesChange = { toggleValue = it },
+            )
+        }
+
+        composeRule.onNodeWithTag("trash-show-all").performClick()
+        composeRule.onNodeWithText("Alice").assertExists()
+        assertEquals(false, toggleValue)
+    }
 }

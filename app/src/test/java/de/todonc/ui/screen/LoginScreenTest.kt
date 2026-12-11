@@ -63,4 +63,18 @@ class LoginScreenTest {
         composeRule.runOnIdle { assertEquals("https://example.test", submitted) }
         composeRule.onNodeWithText("Anmeldung fehlgeschlagen").assertIsDisplayed()
     }
+
+    @Test
+    fun localSkipShowsNoticeAndOnlyConfirmsAfterAcceptance() {
+        var confirmed = 0
+        composeRule.setContent { LoginScreen(onConnect = {}, onLocalProfileConfirmed = { confirmed++ }) }
+        composeRule.onNodeWithTag("local-mode-skip").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("Deine Daten werden nur auf diesem Gerät gespeichert. Du kannst sie später in ein Nextcloud-Konto übertragen.").assertIsDisplayed()
+        composeRule.runOnIdle { assertEquals(0, confirmed) }
+        composeRule.onNodeWithText("Abbrechen").performClick()
+        composeRule.runOnIdle { assertEquals(0, confirmed) }
+        composeRule.onNodeWithTag("local-mode-skip").performClick()
+        composeRule.onNodeWithTag("local-mode-confirm").performClick()
+        composeRule.runOnIdle { assertEquals(1, confirmed) }
+    }
 }

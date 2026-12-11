@@ -45,7 +45,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         .map(::openTaskCountsByList)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
-    val trashCount = container.trashRepository.observeCount()
+    val trashCount = container.trashRepository.observeCount(container.effectiveTrashShowAllProfiles)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
     private val mutableState = MutableStateFlow(MainUiState())
@@ -60,7 +60,9 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MainUiState())
 
     fun sync() {
-        SyncScheduler.enqueueOneTime(container.applicationContext)
+        if (container.sessionManager.credentials.value?.isLocal != true) {
+            SyncScheduler.enqueueOneTime(container.applicationContext)
+        }
     }
 
     fun createList(name: String, color: String, parentListId: String?) = runListAction {

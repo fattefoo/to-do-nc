@@ -130,6 +130,7 @@ fun MainScreen(
     selectedFilter: TaskViewFilter? = null,
     trashCount: Int = 0,
     onOpenTrash: () -> Unit = {},
+    localMode: Boolean = false,
 ) {
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
@@ -168,7 +169,7 @@ fun MainScreen(
             snackbarHost = { SnackbarHost(snackbar) },
         ) { padding ->
             Column(Modifier.fillMaxSize().padding(padding).navigationBarsPadding()) {
-                PullToSync(onSync = onSync, modifier = Modifier.weight(1f)) {
+                PullToSync(onSync = onSync, modifier = Modifier.weight(1f), enabled = !localMode) {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize().testTag("list-tree"),
                         contentPadding = PaddingValues(bottom = 8.dp),
@@ -240,7 +241,7 @@ fun MainScreen(
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 de.todonc.ui.Text("Noch keine Listen", style = MaterialTheme.typography.titleMedium)
-                                de.todonc.ui.Text("Deine Nextcloud-Listen erscheinen hier nach der Synchronisierung.")
+                                de.todonc.ui.Text(if (localMode) "Erstelle eine Liste, um lokal gespeicherte Aufgaben anzulegen." else "Deine Nextcloud-Listen erscheinen hier nach der Synchronisierung.")
                             }
                         }
                     } else {
@@ -259,7 +260,9 @@ fun MainScreen(
                     count = trashCount,
                     onClick = onOpenTrash,
                 )
-                SyncStatus(state.copy(lastSyncAt = lastSync))
+                if (localMode) {
+                    de.todonc.ui.Text("Nur lokal gespeichert · keine Synchronisierung", modifier = Modifier.fillMaxWidth().padding(12.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else SyncStatus(state.copy(lastSyncAt = lastSync))
             }
         }
         AccountMenuOverlay(
@@ -280,6 +283,7 @@ fun MainScreen(
             onColor = { list, color -> dialog = null; onSetListColor(list.listId, color) },
             onMove = { list, parent -> dialog = null; onMoveList(list.listId, parent) },
             onDelete = { list -> dialog = null; onDeleteList(list.listId) },
+            localMode = localMode,
         )
     }
     shareDialogList?.let { list ->
@@ -405,12 +409,13 @@ internal fun ListManagementDialog(
     onColor: (TaskList, String) -> Unit,
     onMove: (TaskList, String?) -> Unit,
     onDelete: (TaskList) -> Unit,
+    localMode: Boolean = false,
 ) {
     if (dialog is ListDialog.Delete) {
         AlertDialog(
             onDismissRequest = onDismiss,
             title = { Text("Liste löschen?") },
-            text = { Text("„${dialog.list.name}“ wird aus Nextcloud gelöscht und in den Nextcloud-Papierkorb verschoben. Aufgaben in dieser Liste werden ebenfalls entfernt.") },
+            text = { Text(if (localMode) "„${dialog.list.name}“ wird lokal gelöscht und in den Papierkorb verschoben. Aufgaben in dieser Liste werden ebenfalls entfernt." else "„${dialog.list.name}“ wird aus Nextcloud gelöscht und in den Nextcloud-Papierkorb verschoben. Aufgaben in dieser Liste werden ebenfalls entfernt.") },
             confirmButton = { TextButton(onClick = { onDelete(dialog.list) }) { Text("Löschen") } },
             dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
         )

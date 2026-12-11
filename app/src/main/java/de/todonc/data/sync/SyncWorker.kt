@@ -11,6 +11,7 @@ import de.todonc.data.security.AccountCredentials
 import de.todonc.data.reminder.ReminderRescheduleWork
 import de.todonc.widget.WidgetUpdater
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.io.IOException
 
@@ -43,7 +44,10 @@ private class AppSyncWorkerDependencies(context: Context) : SyncWorkerDependenci
     override suspend fun updateWidgets() = WidgetUpdater.update(container.applicationContext)
 
     override suspend fun purgeTrash() =
-        container.trashRepository.purgeExpired(container.settingsStore.settings.value.trashRetentionDays)
+        container.trashRepository.purgeExpired(
+            container.settingsStore.settings.value.trashRetentionDays,
+            container.effectiveTrashShowAllProfiles.first(),
+        )
 }
 
 class SyncWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
@@ -53,6 +57,7 @@ class SyncWorker(context: Context, parameters: WorkerParameters) : CoroutineWork
         val dependencies = dependenciesOverride ?: AppSyncWorkerDependencies(applicationContext)
         val store = dependencies.statusStore
         val credentials = dependencies.loadCredentials() ?: return Result.success()
+        if (credentials.isLocal) return Result.success()
         store.markStarted()
         return try {
             val summary = dependencies.createRunner(credentials).sync()

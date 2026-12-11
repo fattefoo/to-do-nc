@@ -14,6 +14,8 @@ data class TrashGroup(
     val listName: String,
     val tasks: List<Task>,
     val isDeletedList: Boolean = false,
+    val profileId: String = "",
+    val profileName: String = "",
 )
 
 /**
@@ -26,6 +28,8 @@ class TrashRepository(
     private val taskListDao: TaskListDao,
     private val taskRepository: TaskRepository,
     private val listRepository: ListRepository? = null,
+    private val profileId: String = "",
+    private val profileName: String = "",
 ) {
     fun observeGroups(): Flow<List<TrashGroup>> =
         combine(taskDao.observeTrash(), taskListDao.observeAllIncludingTrash()) { tasks, lists ->
@@ -40,6 +44,8 @@ class TrashRepository(
                         listName = listNames[listId] ?: "Unbekannte Liste",
                         tasks = rows.map { it.toDomain() }.sortedByDescending { it.deletedAt },
                         isDeletedList = deletedLists.any { it.listId == listId },
+                        profileId = profileId,
+                        profileName = profileName,
                     )
                 }
                 .sortedWith(compareBy<TrashGroup> { group ->

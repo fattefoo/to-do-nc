@@ -4,30 +4,43 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import de.todonc.data.repo.TrashGroup
-import de.todonc.data.repo.TrashRepository
+import de.todonc.data.repo.ProfileAwareTrashRepository
 import de.todonc.data.settings.SettingsStore
 import de.todonc.domain.model.Task
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 data class TrashUiState(
     val groups: List<TrashGroup> = emptyList(),
+    val showAllProfiles: Boolean = false,
     val message: String? = null,
     val isError: Boolean = false,
 )
 
 class TrashViewModel(
-    private val repository: TrashRepository,
+    private val repository: ProfileAwareTrashRepository,
     private val settingsStore: SettingsStore,
+    private val sessionOverride: MutableStateFlow<Boolean?>,
+    effectiveShowAllProfiles: kotlinx.coroutines.flow.Flow<Boolean>,
 ) : ViewModel() {
-    val state: StateFlow<TrashUiState> = repository.observeGroups()
-        .map { TrashUiState(groups = it) }
+    private val effective = effectiveShowAllProfiles.stateIn(
+        viewModelScope,
+        SharingStarted.Eagerly,
+        settingsStore.settings.value.trashShowAllProfiles,
+    )
+
+    val state: StateFlow<TrashUiState> = combine(
+        repository.observeGroups(effectiveShowAllProfiles),
+        effectiveShowAllProfiles,
+    ) { groups, showAll -> TrashUiState(groups = groups, showAllProfiles = showAll) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TrashUiState())
 
     val retentionDays = settingsStore.settings
@@ -39,14 +52,20 @@ class TrashViewModel(
 
     init {
         viewModelScope.launch {
-            repository.purgeExpired(settingsStore.settings.value.trashRetentionDays)
+            combine(settingsStore.settings, effectiveShowAllProfiles) { settings, showAll ->
+                settings.trashRetentionDays to showAll
+            }.collectLatest { (days, showAll) -> repository.purgeExpired(days, showAll) }
         }
     }
 
-    fun restore(task: Task) {
+    fun setSessionShowAllProfiles(enabled: Boolean) {
+        sessionOverride.value = enabled
+    }
+
+    fun restore(task: Task, profileId: String) {
         viewModelScope.launch {
             try {
-                repository.restore(task)
+                repository.restore(task, profileId)
                 _events.value = TrashUiState(message = "Aufgabe wiederhergestellt")
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -59,10 +78,10 @@ class TrashViewModel(
         }
     }
 
-    fun restoreGroup(listId: String) {
+    fun restoreGroup(listId: String, profileId: String) {
         viewModelScope.launch {
             try {
-                repository.restoreGroup(listId)
+                repository.restoreGroup(listId, profileId)
                 _events.value = TrashUiState(message = "Liste wiederhergestellt")
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -75,10 +94,10 @@ class TrashViewModel(
         }
     }
 
-    fun deleteGroupPermanently(listId: String) {
+    fun deleteGroupPermanently(listId: String, profileId: String) {
         viewModelScope.launch {
             try {
-                repository.deleteGroupPermanently(listId)
+                repository.deleteGroupPermanently(listId, profileId)
                 _events.value = TrashUiState(message = "Liste endgültig gelöscht")
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -91,10 +110,10 @@ class TrashViewModel(
         }
     }
 
-    fun deletePermanently(task: Task) {
+    fun deletePermanently(task: Task, profileId: String) {
         viewModelScope.launch {
             try {
-                repository.deletePermanently(task)
+                repository.deletePermanently(task, profileId)
                 _events.value = TrashUiState(message = "Aufgabe endgültig gelöscht")
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -113,16 +132,21 @@ class TrashViewModel(
 
     fun purgeExpired() {
         viewModelScope.launch {
-            repository.purgeExpired(settingsStore.settings.value.trashRetentionDays)
+            repository.purgeExpired(
+                settingsStore.settings.value.trashRetentionDays,
+                effective.value,
+            )
         }
     }
 }
 
 class TrashViewModelFactory(
-    private val repository: TrashRepository,
+    private val repository: ProfileAwareTrashRepository,
     private val settingsStore: SettingsStore,
+    private val sessionOverride: MutableStateFlow<Boolean?>,
+    private val effectiveShowAllProfiles: kotlinx.coroutines.flow.Flow<Boolean>,
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T =
-        TrashViewModel(repository, settingsStore) as T
+        TrashViewModel(repository, settingsStore, sessionOverride, effectiveShowAllProfiles) as T
 }

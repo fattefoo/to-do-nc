@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -42,11 +44,15 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         widgetTarget = WidgetTarget.from(intent)
-        val container = (application as ToDoNCApp).container
+        val app = application as ToDoNCApp
         setContent {
-            ToDoNCTheme(container.settingsStore) {
-                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    ToDoNCNavHost(container = container, widgetTarget = widgetTarget)
+            val generation by app.containerGeneration.collectAsState()
+            val container = app.container
+            key(generation) {
+                ToDoNCTheme(container.settingsStore) {
+                    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        ToDoNCNavHost(container = container, widgetTarget = widgetTarget)
+                    }
                 }
             }
         }
