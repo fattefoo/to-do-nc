@@ -72,6 +72,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -134,6 +135,7 @@ fun MainScreen(
 ) {
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
+    val isTablet = LocalConfiguration.current.screenWidthDp >= 720
     val lifecycleOwner = LocalLifecycleOwner.current
     val editableLists = lists.filterNot(TaskList::readOnly)
     var exactAlarmAllowed by remember { mutableStateOf(ReminderScheduler.canScheduleExactAlarms(context)) }
@@ -182,6 +184,9 @@ fun MainScreen(
                             onToggleAccountMenu = { accountMenuOpen = !accountMenuOpen },
                             onCloseAccountMenu = { accountMenuOpen = false },
                             onOpenSearch = onOpenSearch,
+                            onAddAccount = { accountMenuOpen = false; onAddAccount() },
+                            onManageAccounts = { accountMenuOpen = false; onManageAccounts() },
+                            onOpenSettings = { accountMenuOpen = false; onOpenSettings() },
                         )
                     }
                     items(smartViews, key = { it.third.name }) { (label, icon, filter) ->
@@ -265,12 +270,14 @@ fun MainScreen(
                 } else SyncStatus(state.copy(lastSyncAt = lastSync))
             }
         }
-        AccountMenuOverlay(
-            visible = accountMenuOpen,
-            onAddAccount = { accountMenuOpen = false; onAddAccount() },
-            onManageAccounts = { accountMenuOpen = false; onManageAccounts() },
-            onOpenSettings = { accountMenuOpen = false; onOpenSettings() },
-        )
+        if (!isTablet) {
+            AccountMenuOverlay(
+                visible = accountMenuOpen,
+                onAddAccount = { accountMenuOpen = false; onAddAccount() },
+                onManageAccounts = { accountMenuOpen = false; onManageAccounts() },
+                onOpenSettings = { accountMenuOpen = false; onOpenSettings() },
+            )
+        }
     }
 
     dialog?.let { active ->

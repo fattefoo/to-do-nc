@@ -349,6 +349,7 @@ fun TaskListScreen(
                     shareCount = list?.memberCount ?: state.shares.size,
                     hasList = list != null,
                     canManage = canWriteList,
+                    canDelete = state.isOwner,
                     menuOpen = listMenu,
                     onMenuOpen = { listMenu = it },
                     onBack = onBack,
@@ -882,6 +883,7 @@ private fun ListHeader(
     shareCount: Int,
     hasList: Boolean,
     canManage: Boolean,
+    canDelete: Boolean,
     allowSharing: Boolean,
     menuOpen: Boolean,
     onMenuOpen: (Boolean) -> Unit,
@@ -943,7 +945,7 @@ private fun ListHeader(
                                 onClick = { onMenuOpen(false); onTransfer() },
                             )
                             DropdownMenuItem(text = { Text("Liste drucken") }, leadingIcon = { Icon(Icons.Default.Print, null) }, onClick = onPrint)
-                            DropdownMenuItem(text = { Text("Löschen") }, leadingIcon = { Icon(Icons.Default.Delete, null) }, onClick = onDelete)
+                            if (canDelete) DropdownMenuItem(text = { Text("Löschen") }, leadingIcon = { Icon(Icons.Default.Delete, null) }, onClick = onDelete)
                         }
                     }
                 }

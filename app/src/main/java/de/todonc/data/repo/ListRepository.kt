@@ -4,6 +4,7 @@ import de.todonc.data.caldav.ListMetadata
 import de.todonc.data.sync.SyncStore
 import de.todonc.data.reminder.TaskReminderScheduler
 import de.todonc.domain.model.TaskList
+import de.todonc.domain.model.isOwnedBy
 import de.todonc.domain.validation.ListTreeValidator
 import de.todonc.domain.validation.TaskListValidator
 import java.util.UUID
@@ -20,6 +21,7 @@ class ListRepository(
     private val api: ListCalendarApi,
     private val sync: suspend () -> Unit = {},
     private val reminderScheduler: TaskReminderScheduler? = null,
+    private val currentUserLogin: () -> String? = { null },
 ) {
     private data class ListChanges(
         val name: String? = null,
@@ -92,7 +94,9 @@ class ListRepository(
     }
 
     suspend fun deleteList(listId: String) {
-        val list = writableList(listId)
+        val list = store.getList(listId) ?: error("Die Liste wurde nicht gefunden.")
+        require(list.isOwnedBy(currentUserLogin())) { "Nur der Eigentümer kann diese geteilte Liste löschen." }
+        require(!list.readOnly) { "Diese Liste ist schreibgeschützt." }
         require(store.getListsIncludingTrash().none { it.parentListId == listId }) {
             "Verschiebe oder lösche zuerst die Unterlisten."
         }

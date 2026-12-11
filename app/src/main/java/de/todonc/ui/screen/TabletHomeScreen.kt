@@ -98,6 +98,7 @@ fun TabletHomeScreen(
             container.myDayRepository,
             container.sharingRepository,
             container.listRepository,
+            container.sessionManager.credentials.value?.loginName,
         ),
     )
     var composerOpen by remember { mutableStateOf(false) }

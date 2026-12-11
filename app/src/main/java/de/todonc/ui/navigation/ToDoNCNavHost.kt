@@ -248,7 +248,7 @@ fun ToDoNCNavHost(container: AppContainer, widgetTarget: WidgetTarget? = null) {
                 val viewModel: TaskListViewModel = viewModel(
                     factory = TaskListViewModelFactory(
                         container.taskRepository, listId, TaskViewFilter.LIST, container.myDayRepository,
-                        container.sharingRepository, container.listRepository,
+                        container.sharingRepository, container.listRepository, credentials?.loginName,
                     ),
                 )
                 val routeState = viewModel.state.collectAsState().value
@@ -299,7 +299,7 @@ fun ToDoNCNavHost(container: AppContainer, widgetTarget: WidgetTarget? = null) {
                 val viewModel: TaskListViewModel = viewModel(
                     factory = TaskListViewModelFactory(
                         container.taskRepository, null, filter, container.myDayRepository,
-                        container.sharingRepository, container.listRepository,
+                        container.sharingRepository, container.listRepository, credentials?.loginName,
                     ),
                 )
                 val routeState = viewModel.state.collectAsState().value

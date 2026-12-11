@@ -98,6 +98,36 @@ class ListRepositoryTest {
     }
 
     @Test
+    fun directDeleteRejectsNonOwnerSharedListWithoutChangingLocalOrRemoteData() = runBlocking {
+        val shared = list("shared").copy(shared = true, ownerPrincipal = "https://cloud.example/remote.php/dav/principals/users/alice/")
+        store.upsertLists(listOf(shared))
+        val nonOwnerRepository = ListRepository(store, api, currentUserLogin = { "bob" })
+
+        val failure = assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { nonOwnerRepository.deleteList(shared.listId) }
+        }
+
+        assertTrue(failure.message.orEmpty().contains("Eigentümer"))
+        assertEquals(shared, store.getList(shared.listId))
+        assertEquals(null, api.deletedId)
+    }
+
+    @Test
+    fun ownerSharedAndLocalListsCanBeDeleted() = runBlocking {
+        val shared = list("shared-owner").copy(shared = true, ownerPrincipal = "/principals/users/ALICE/")
+        val local = list("local")
+        store.upsertLists(listOf(shared, local))
+        val ownerRepository = ListRepository(store, api, currentUserLogin = { "alice" })
+
+        ownerRepository.deleteList(shared.listId)
+        ownerRepository.deleteList(local.listId)
+
+        assertTrue(store.getListIncludingTrash(shared.listId)?.deletedAt != null)
+        assertTrue(store.getListIncludingTrash(local.listId)?.deletedAt != null)
+        assertEquals(local.listId, api.deletedId)
+    }
+
+    @Test
     fun serverListRefreshCannotResurrectLocalDeletedListTombstone() = runBlocking {
         val deleted = list("deleted")
         store.upsertLists(listOf(deleted))
