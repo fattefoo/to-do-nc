@@ -30,6 +30,11 @@ import de.todonc.data.reminder.ReminderScheduler
 import de.todonc.data.caldav.CalDavDiscovery
 import de.todonc.data.caldav.DavClient
 import de.todonc.data.attachment.AttachmentRepository
+import de.todonc.data.transfer.AccountDatabaseResolver
+import de.todonc.data.transfer.ListTransferService
+import de.todonc.data.transfer.NextcloudListTransferRemoteApiFactory
+import de.todonc.data.transfer.localAttachmentBytes
+import de.todonc.data.transfer.deleteLocalAttachment
 import de.todonc.widget.WidgetUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -173,6 +178,15 @@ class AppContainer(
             if (wasActive) removedDatabaseNames += name
             else applicationContext.deleteDatabase(name)
         },
+    )
+    val listTransferService = ListTransferService(
+        sourceDatabase = database,
+        credentialStore = credentialStore,
+        targetDatabaseOpener = AccountDatabaseResolver(applicationContext, credentialStore),
+        accounts = { sessionManager.accounts.value },
+        remoteApiFactory = NextcloudListTransferRemoteApiFactory(httpClient, applicationContext),
+        readLocalAttachment = { attachment -> localAttachmentBytes(applicationContext, attachment) },
+        deleteLocalAttachment = { attachment -> deleteLocalAttachment(applicationContext, attachment) },
     )
     private val isLocalAccount = credentialStore.load()?.isLocal == true
     private val localCalendarApi = LocalCalendarApi(syncStore)

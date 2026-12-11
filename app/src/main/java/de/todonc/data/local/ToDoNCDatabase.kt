@@ -40,6 +40,10 @@ abstract class ToDoNCDatabase : RoomDatabase() {
     abstract fun pendingOpDao(): PendingOpDao
 
     companion object {
+        val ACCOUNT_MIGRATIONS get() = arrayOf(
+            MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6,
+        )
+
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE task_lists ADD COLUMN isMyDay INTEGER NOT NULL DEFAULT 0")

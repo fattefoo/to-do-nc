@@ -273,6 +273,9 @@ fun ToDoNCNavHost(container: AppContainer, widgetTarget: WidgetTarget? = null) {
                     },
                     onPrintList = { ListPrinter.print(context, routeState.list, routeState.activeTasks + routeState.completedTasks) },
                     onSync = { if (credentials?.isLocal != true) SyncScheduler.enqueueOneTime(context) },
+                    transferTargets = accounts.filterNot { it.credentials.isLocal },
+                    onTransferList = container.listTransferService::transfer,
+                    onTransferComplete = { deleteSource -> if (deleteSource) navController.popBackStack() },
                 )
             }
             composable(SMART_VIEW, arguments = listOf(navArgument("filter") { type = NavType.StringType })) { entry ->
