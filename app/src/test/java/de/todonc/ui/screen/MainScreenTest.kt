@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import de.todonc.domain.model.TaskList
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -65,12 +66,31 @@ class MainScreenTest {
         }
 
         composeRule.onNodeWithContentDescription("Kontomenü öffnen").performClick()
+        composeRule.waitForIdle()
         composeRule.onAllNodesWithText("Alex Example").assertCountEquals(1)
+        composeRule.onNodeWithTag("account-header").assertExists()
         composeRule.onNodeWithContentDescription("Suche öffnen").assertDoesNotExist()
         composeRule.onNodeWithText("Konto hinzufügen").assertExists()
         composeRule.onNodeWithText("Konten verwalten").assertExists()
+        val headerBounds = composeRule.onNodeWithTag("account-header").fetchSemanticsNode().boundsInRoot
+        val overlayBounds = composeRule.onNodeWithTag("account-menu-overlay").fetchSemanticsNode().boundsInRoot
+        assertTrue("Menu must begin at the profile header bottom", kotlin.math.abs(overlayBounds.top - headerBounds.bottom) <= 1f)
+        assertTrue("Menu width must match the measured profile header", kotlin.math.abs(overlayBounds.width - headerBounds.width) <= 1f)
         composeRule.onNodeWithTag("account-menu-settings").performClick()
         assert(settingsOpened)
+        composeRule.onNodeWithText("Konto hinzufügen").assertDoesNotExist()
+    }
+
+    @Test
+    fun accountMenuCloseGlyphClosesInlineOverlay() {
+        composeRule.setContent {
+            MainScreen(lists = emptyList(), accountName = "Alex Example", onSync = {})
+        }
+
+        composeRule.onNodeWithContentDescription("Kontomenü öffnen").performClick()
+        composeRule.onNodeWithText("Konto hinzufügen").assertExists()
+        composeRule.onNodeWithTag("account-menu-close").performClick()
+        composeRule.onNodeWithContentDescription("Suche öffnen").assertExists()
         composeRule.onNodeWithText("Konto hinzufügen").assertDoesNotExist()
     }
 
