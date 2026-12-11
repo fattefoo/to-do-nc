@@ -79,6 +79,54 @@ belongs to a story, link it as a sub-issue too.
 - When a story is complete, all required sub-issues must be closed or explicitly waived;
   close the story only after its acceptance criteria are verified.
 
+## Issue status workflow
+
+Every user story, task and bug uses the repository planning status in addition to its
+labels. **Active work is the `In progress` status** (the GitHub status category is
+`Started`; the UI may display it as active). The status must be changed *before* the first
+code, test or configuration edit for that issue.
+
+| Status | Meaning |
+| --- | --- |
+| `Backlog` | Created and not yet started. No code changes yet. |
+| `In progress` | **Active.** Set this on the story and every task/bug involved before starting work. |
+| `In review` | Code is committed/checked in on the feature or bug branch, or the story is waiting for its `dev` merge. |
+| `Done` | Task/bug: code is checked in. Story: the successful test run passed and the branch was merged to `dev`. |
+
+Rules:
+
+1. **Do not start code before the issue is `In progress`.** Set the story and each task/bug
+   to `In progress` first, then implement. A story in `Backlog` must not have code changes.
+2. Commit/check in the task or bug work on its feature/bug branch, then set that task/bug
+   to `In review`; once the code is checked in, close it as `Done` (its acceptance detail
+   remains in the story).
+3. A user story stays open and `In review` until the **complete successful test/build run**
+   and the merge to `dev`. Only then set it to `Done` and close it. Never close a story just
+   because its code exists.
+4. A story with unfinished sub-issues stays open. Device- or real-target-dependent
+   sub-issues remain open until that verification actually ran.
+5. Keep status transitions auditable in the issue; put the test/commit/PR evidence in a
+   comment when moving to `In review` or `Done`.
+
+The repository planning statuses are Backlog, Todo, In progress, In review, Done,
+Not planned and Duplicate. Use the GraphQL `setIssueStatus` mutation with the issue node ID
+and status node ID; query `repository.planningStatuses` for the current IDs:
+
+```bash
+gh api graphql -f query='query { repository(owner:"OWNER", name:"REPO") {
+  planningStatuses(first: 20) { nodes { id name category { name } } }
+} }'
+
+gh api graphql -f query='mutation {
+  setIssueStatus(input:{issueId:"ISSUE_NODE_ID", statusId:"STATUS_NODE_ID"}) {
+    issue { number status { name category { name } } }
+  }
+}'
+```
+
+Use the status names as the single source of truth; labels such as `user-story`, `task` and
+`bug` describe the issue type, not its workflow state.
+
 Example linking an existing task issue to story issue `#5`:
 
 ```bash
@@ -93,7 +141,7 @@ Group related feature and bug work into one feature/bug branch and build/test on
 
 ## Version scheme
 
-`gradle/version.properties` stores the numeric `MAJOR.MINOR.PATCH` base version, the `releaseVersion` override, and the feature/bug counters. The current dev/feature line is **`1.5.6+dev+307`**, and the released `main` line is **`1.5.6`**. On `main`, the app uses `releaseVersion` with no development suffix. On every other branch, it uses `baseVersion` and the counters:
+`gradle/version.properties` stores the numeric `MAJOR.MINOR.PATCH` base version, the `releaseVersion` override, and the feature/bug counters. The current dev/feature line is **`1.5.6+dev+309`**, and the released `main` line is **`1.5.6`**. On `main`, the app uses `releaseVersion` with no development suffix. On every other branch, it uses `baseVersion` and the counters:
 
 ```text
 MAJOR.MINOR.PATCH+dev+XYZ
