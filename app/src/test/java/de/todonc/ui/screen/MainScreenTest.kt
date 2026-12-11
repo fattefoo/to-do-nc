@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
 import de.todonc.domain.model.TaskList
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -79,6 +80,31 @@ class MainScreenTest {
         composeRule.onNodeWithTag("account-menu-settings").performClick()
         assert(settingsOpened)
         composeRule.onNodeWithText("Konto hinzufügen").assertDoesNotExist()
+    }
+
+    @Test
+    fun accountMenuRowsMatchSmartViewPositionAndPitch() {
+        composeRule.setContent {
+            MainScreen(lists = emptyList(), accountName = "Alex Example", onSync = {})
+        }
+
+        composeRule.onNodeWithContentDescription("Kontomenü öffnen").performClick()
+        composeRule.waitForIdle()
+
+        val menuRows = listOf("account-menu-add", "account-menu-manage", "account-menu-settings")
+            .map { composeRule.onNodeWithTag(it).fetchSemanticsNode().boundsInRoot }
+        val overviewRows = listOf("MY_DAY", "TASKS", "PLANNED")
+            .map { composeRule.onNodeWithTag("smart-view-$it").fetchSemanticsNode().boundsInRoot }
+        val density = composeRule.density.density
+        val expectedHeightPx = with(composeRule.density) { 48.dp.toPx() }
+
+        assertEquals("First account row starts with Mein Tag", overviewRows[0].top, menuRows[0].top, 1f)
+        menuRows.forEach { assertEquals("Account row has 48 dp height", expectedHeightPx, it.height, 1f) }
+        overviewRows.forEach { assertEquals("Smart-view row has 48 dp height", expectedHeightPx, it.height, 1f) }
+        assertEquals("Account menu pitch is 48 dp", 48f, (menuRows[1].top - menuRows[0].top) / density, 0.1f)
+        assertEquals("Account menu pitch remains 48 dp", 48f, (menuRows[2].top - menuRows[1].top) / density, 0.1f)
+        assertEquals("Mein Tag to Aufgaben pitch is 48 dp", 48f, (overviewRows[1].top - overviewRows[0].top) / density, 0.1f)
+        assertEquals("Aufgaben to Geplant pitch is 48 dp", 48f, (overviewRows[2].top - overviewRows[1].top) / density, 0.1f)
     }
 
     @Test

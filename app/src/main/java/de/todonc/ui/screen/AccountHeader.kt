@@ -11,8 +11,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -37,14 +38,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 
 private val BADGE_COLORS = listOf(
     Color(0xFFE91E63),
@@ -166,8 +166,6 @@ fun AccountMenu(
     onManageAccounts: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
-    val tablet = LocalConfiguration.current.screenWidthDp >= 720
-    val menuSpacing = accountMenuSpacing(tablet)
     Surface(
         modifier = modifier,
         color = MaterialTheme.colorScheme.surface,
@@ -175,20 +173,14 @@ fun AccountMenu(
         tonalElevation = 2.dp,
     ) {
         Column(
-            Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 20.dp).padding(top = menuSpacing)
-                .testTag("account-menu-options"),
-            verticalArrangement = Arrangement.spacedBy(menuSpacing),
+            Modifier.fillMaxSize().testTag("account-menu-options"),
         ) {
-            AccountMenuItem("Konto hinzufügen", Icons.Default.PersonAdd, onAddAccount, "account-menu-add", tablet)
-            AccountMenuItem("Konten verwalten", Icons.Default.ManageAccounts, onManageAccounts, "account-menu-manage", tablet)
-            AccountMenuItem("Einstellungen", Icons.Default.Settings, onOpenSettings, "account-menu-settings", tablet)
+            AccountMenuItem("Konto hinzufügen", Icons.Default.PersonAdd, onAddAccount, "account-menu-add")
+            AccountMenuItem("Konten verwalten", Icons.Default.ManageAccounts, onManageAccounts, "account-menu-manage")
+            AccountMenuItem("Einstellungen", Icons.Default.Settings, onOpenSettings, "account-menu-settings")
         }
     }
 }
-
-internal fun accountMenuSpacing(tablet: Boolean): Dp = if (tablet) 32.dp else 24.dp
-internal fun accountMenuItemVerticalPadding(tablet: Boolean): Dp = if (tablet) 18.dp else 14.dp
-internal fun accountMenuIconSize(tablet: Boolean): Dp = if (tablet) 28.dp else 24.dp
 
 @Composable
 private fun AccountMenuItem(
@@ -196,16 +188,15 @@ private fun AccountMenuItem(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     onClick: () -> Unit,
     testTag: String? = null,
-    tablet: Boolean = false,
 ) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = accountMenuItemVerticalPadding(tablet))
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onClick)
+            .padding(horizontal = 16.dp)
             .then(if (testTag == null) Modifier else Modifier.testTag(testTag)),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(accountMenuIconSize(tablet)))
-        Text(label, style = if (tablet) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge)
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        Text(label, style = MaterialTheme.typography.bodyLarge)
     }
 }
