@@ -77,4 +77,25 @@ class LoginScreenTest {
         composeRule.onNodeWithTag("local-mode-confirm").performClick()
         composeRule.runOnIdle { assertEquals(1, confirmed) }
     }
+
+    @Test
+    fun addAccountOffersLocalAndNextcloudWithoutSkip() {
+        composeRule.setContent {
+            AddAccountScreen(
+                state = LoginUiState(),
+                language = AppLanguage.SYSTEM,
+                onLanguageChange = {},
+                onLocalProfileSelected = {},
+                onConnect = {},
+                onBack = {},
+            )
+        }
+        composeRule.onNodeWithText("Lokales Profil").assertIsDisplayed()
+        composeRule.onNodeWithText("Nextcloud-Profil").assertIsDisplayed()
+        composeRule.onNodeWithTag("local-mode-skip").assertDoesNotExist()
+
+        composeRule.onNodeWithTag("add-account-nextcloud").performClick()
+        composeRule.onNodeWithText("Nextcloud-Server").assertIsDisplayed()
+        composeRule.onNodeWithTag("local-mode-skip").assertDoesNotExist()
+    }
 }

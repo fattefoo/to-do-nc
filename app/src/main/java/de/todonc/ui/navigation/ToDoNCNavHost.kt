@@ -26,6 +26,7 @@ import de.todonc.LoginWebViewActivity
 import de.todonc.WidgetTarget
 import de.todonc.data.sync.SyncScheduler
 import de.todonc.ui.screen.LoginScreen
+import de.todonc.ui.screen.AddAccountScreen
 import de.todonc.ui.screen.LoginViewModel
 import de.todonc.ui.screen.LoginViewModelFactory
 import de.todonc.ui.screen.ListPrinter
@@ -52,6 +53,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 
 private const val LOGIN = "login"
+private const val ADD_ACCOUNT = "add-account"
 private const val MAIN = "main"
 private const val ACCOUNTS = "accounts"
 private const val TASK_LIST = "task-list/{listId}"
@@ -71,12 +73,13 @@ fun ToDoNCNavHost(container: AppContainer, widgetTarget: WidgetTarget? = null) {
 
     LaunchedEffect(credentials) {
         if (container.isClosed) return@LaunchedEffect
+        val currentRoute = navController.currentBackStackEntry?.destination?.route
         if (credentials == null) {
             navController.navigate(LOGIN) {
                 popUpTo(navController.graph.id) { inclusive = true }
                 launchSingleTop = true
             }
-        } else if (widgetTarget == null) {
+        } else if (widgetTarget == null && (currentRoute == LOGIN || currentRoute == ADD_ACCOUNT)) {
             navController.navigate(MAIN) {
                 popUpTo(navController.graph.id) { inclusive = true }
                 launchSingleTop = true
@@ -109,6 +112,7 @@ fun ToDoNCNavHost(container: AppContainer, widgetTarget: WidgetTarget? = null) {
                     state = loginViewModel.state.collectAsState().value,
                     language = settings.language,
                     onLanguageChange = container.settingsStore::setLanguage,
+                    showSkip = accounts.isEmpty(),
                     onLocalProfileConfirmed = {
                         container.sessionManager.createOrActivateLocalProfile()
                     },
@@ -122,6 +126,34 @@ fun ToDoNCNavHost(container: AppContainer, widgetTarget: WidgetTarget? = null) {
                     },
                 )
             }
+            composable(ADD_ACCOUNT) {
+                val loginViewModel: LoginViewModel = viewModel(
+                    factory = LoginViewModelFactory(container.sessionManager),
+                )
+                val context = LocalContext.current
+                val settings by container.settingsStore.settings.collectAsState()
+                AddAccountScreen(
+                    state = loginViewModel.state.collectAsState().value,
+                    language = settings.language,
+                    onLanguageChange = container.settingsStore::setLanguage,
+                    onLocalProfileSelected = {
+                        container.sessionManager.createOrActivateLocalProfile()
+                        navController.navigate(MAIN) {
+                            popUpTo(navController.graph.id) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    },
+                    onConnect = { serverUrl ->
+                        loginViewModel.connect(serverUrl) { url ->
+                            context.startActivity(
+                                Intent(context, LoginWebViewActivity::class.java)
+                                    .putExtra(LoginWebViewActivity.EXTRA_LOGIN_URL, url),
+                            )
+                        }
+                    },
+                    onBack = { navController.popBackStack() },
+                )
+            }
             composable(MAIN) {
                 val tablet = LocalConfiguration.current.screenWidthDp >= 720
                 if (tablet) {
@@ -132,7 +164,7 @@ fun ToDoNCNavHost(container: AppContainer, widgetTarget: WidgetTarget? = null) {
                         accountUrl = if (credentials?.isLocal == true) "Lokal gespeichert" else credentials?.serverUrl.orEmpty(),
                         onOpenSearch = { navController.navigate(SEARCH) },
                         onOpenSettings = { navController.navigate(SETTINGS) },
-                        onAddAccount = { navController.navigate(LOGIN) },
+                        onAddAccount = { navController.navigate(ADD_ACCOUNT) },
                         onManageAccounts = { navController.navigate(ACCOUNTS) },
                         onOpenTrash = { navController.navigate(TRASH) },
                         onCreateTask = { listId -> navController.navigate("task-detail/$listId") },
@@ -153,7 +185,7 @@ fun ToDoNCNavHost(container: AppContainer, widgetTarget: WidgetTarget? = null) {
                         onSync = mainViewModel::sync,
                         onOpenSearch = { navController.navigate(SEARCH) },
                         onOpenSettings = { navController.navigate(SETTINGS) },
-                        onAddAccount = { navController.navigate(LOGIN) },
+                        onAddAccount = { navController.navigate(ADD_ACCOUNT) },
                         onManageAccounts = { navController.navigate(ACCOUNTS) },
                         onOpenList = { list -> navController.navigate("task-list/${list.listId}") },
                         onOpenSmartView = { filter -> navController.navigate("smart-view/${filter.name}") },
@@ -188,7 +220,7 @@ fun ToDoNCNavHost(container: AppContainer, widgetTarget: WidgetTarget? = null) {
                     accounts = accounts.map { it.credentials },
                     activeAccountId = container.credentialStore.activeAccountId(),
                     onBack = { navController.popBackStack() },
-                    onAddAccount = { navController.navigate(LOGIN) },
+                    onAddAccount = { navController.navigate(ADD_ACCOUNT) },
                     onSwitchAccount = container.sessionManager::switchAccount,
                     onRemoveAccount = container.sessionManager::removeAccount,
                     onLogout = settingsViewModel::logout,
