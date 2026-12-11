@@ -215,6 +215,7 @@ class AppContainer(
         if (isLocalAccount) localCalendarApi else sessionManager,
         { sessionManager.sync() },
         reminderScheduler,
+        { sessionManager.credentials.value?.loginName },
     )
     private val activeTrashRepository = TrashRepository(
         database.taskDao(), database.taskListDao(), taskRepository, listRepository,
@@ -277,7 +278,12 @@ class AppContainer(
             } else {
                 AccountScopedListCalendarApi(httpClient, account.credentials)
             }
-            val profileListRepository = ListRepository(profileStore, profileCalendarApi, reminderScheduler = reminderScheduler)
+            val profileListRepository = ListRepository(
+                profileStore,
+                profileCalendarApi,
+                reminderScheduler = reminderScheduler,
+                currentUserLogin = { account.credentials.loginName },
+            )
             val profileTrashRepository = TrashRepository(
                 profileDatabase.taskDao(), profileDatabase.taskListDao(), profileTaskRepository, profileListRepository,
                 profileId = account.id,

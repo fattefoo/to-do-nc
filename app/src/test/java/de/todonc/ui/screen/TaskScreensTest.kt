@@ -563,7 +563,7 @@ class TaskScreensTest {
         var listPrinted = false
         composeRule.setContent {
             TaskListScreen(
-                state = TaskListUiState(title = currentList.name, list = currentList, lists = listOf(currentList), isOwner = false, filter = TaskViewFilter.LIST),
+                state = TaskListUiState(title = currentList.name, list = currentList, lists = listOf(currentList), isOwner = true, filter = TaskViewFilter.LIST),
                 onBack = {}, onCreateTask = {}, onOpenTask = {}, onComplete = { _, _ -> },
                 onDelete = {}, onUndoDelete = {},
                 onRenameList = { currentList = currentList.copy(name = it) },
@@ -670,6 +670,32 @@ class TaskScreensTest {
         composeRule.onNodeWithText("Du bist Mitglied dieser Liste.").assertIsDisplayed()
         composeRule.onNodeWithText("Nextcloud zeigt die vollständige Mitgliederliste nur dem Eigentümer.").assertIsDisplayed()
         composeRule.onNodeWithText("Noch nicht geteilt").assertDoesNotExist()
+    }
+
+    @Test
+    fun writableSharedListForShareeKeepsOtherMenuActionsButHidesDelete() {
+        val list = TaskList("shared", "/shared/", "Geteilte Liste", "#3366FF", 0, shared = true)
+        composeRule.setContent {
+            TaskListScreen(
+                state = TaskListUiState(
+                    title = list.name,
+                    list = list,
+                    lists = listOf(list),
+                    isOwner = false,
+                    filter = TaskViewFilter.LIST,
+                ),
+                onBack = {}, onCreateTask = {}, onOpenTask = {}, onComplete = { _, _ -> },
+                onDelete = {}, onUndoDelete = {},
+            )
+        }
+
+        composeRule.onNodeWithContentDescription("Weitere Optionen").performClick()
+        composeRule.onNodeWithText("Sortieren").assertIsDisplayed()
+        composeRule.onNodeWithText("Umbenennen").assertIsDisplayed()
+        composeRule.onNodeWithText("Farbe ändern").assertIsDisplayed()
+        composeRule.onNodeWithText("Teilen").assertIsDisplayed()
+        composeRule.onNodeWithText("Liste drucken").assertIsDisplayed()
+        composeRule.onNodeWithText("Löschen").assertDoesNotExist()
     }
 
     @Test

@@ -20,6 +20,7 @@ import de.todonc.domain.model.Reminder
 import de.todonc.domain.model.Share
 import de.todonc.domain.model.Task
 import de.todonc.domain.model.TaskList
+import de.todonc.domain.model.isOwnedBy
 import de.todonc.domain.model.TaskStatus
 import de.todonc.domain.validation.TaskValidator
 import kotlinx.coroutines.Job
@@ -82,6 +83,7 @@ class TaskListViewModel(
     private val myDayRepository: MyDayRepository? = null,
     private val sharingRepository: SharingRepository? = null,
     private val listRepository: ListRepository? = null,
+    private val currentUserLogin: String? = null,
 ) : ViewModel() {
     private val today = MutableStateFlow(LocalDate.now())
     private val myDayError = MutableStateFlow<String?>(null)
@@ -108,7 +110,7 @@ class TaskListViewModel(
         .combine(shareUi) { uiState, share ->
             uiState.copy(
                 shares = share.shares,
-                isOwner = uiState.list?.shared != true,
+                isOwner = uiState.list?.isOwnedBy(currentUserLogin) ?: true,
                 shareSearchResults = share.searchResults,
                 shareBusy = share.busy,
                 shareError = share.error,
@@ -510,10 +512,11 @@ class TaskListViewModelFactory(
     private val myDayRepository: MyDayRepository? = null,
     private val sharingRepository: SharingRepository? = null,
     private val listRepository: ListRepository? = null,
+    private val currentUserLogin: String? = null,
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T =
-        TaskListViewModel(repository, listId, filter, myDayRepository, sharingRepository, listRepository) as T
+        TaskListViewModel(repository, listId, filter, myDayRepository, sharingRepository, listRepository, currentUserLogin) as T
 }
 
 data class TaskDetailUiState(
