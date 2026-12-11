@@ -100,6 +100,58 @@ class SyncEngineTest {
     }
 
     @Test
+    fun missingRemoteListIsMarkedDeletedLocally() = runBlocking {
+        val hiddenList = list.copy(listId = HIDDEN_LIST_ID, isMyDay = true)
+        store.upsertLists(listOf(list, hiddenList))
+        store.setSyncState(LIST_ID, "local-token", "local-ctag")
+        store.upsertTask(Task("local-task", HIDDEN_LIST_ID, "Local task"))
+        enqueueEmptyDiscovery()
+
+        engine.pull()
+
+        assertTrue(store.getLists().none { it.listId == LIST_ID })
+        assertTrue(store.getLists().none { it.listId == HIDDEN_LIST_ID })
+        assertNotNull(store.getListsIncludingTrash().singleOrNull { it.listId == LIST_ID }?.deletedAt)
+        assertNotNull(store.getListsIncludingTrash().singleOrNull { it.listId == HIDDEN_LIST_ID }?.deletedAt)
+        assertNotNull(store.getTasksIncludingTrash().singleOrNull { it.uid == "local-task" }?.deletedAt)
+        repeat(3) { server.takeRequest() }
+    }
+
+    @Test
+    fun pendingLocalListIsPreserved() = runBlocking {
+        store.upsertLists(listOf(list.copy(href = "pending://$LIST_ID")))
+        enqueueEmptyDiscovery()
+
+        engine.pull()
+
+        assertNotNull(store.getList(LIST_ID))
+        assertNull(store.getListIncludingTrash(LIST_ID)?.deletedAt)
+    }
+
+    @Test
+    fun readOnlyListIsPreserved() = runBlocking {
+        store.upsertLists(listOf(list.copy(readOnly = true)))
+        enqueueEmptyDiscovery()
+
+        engine.pull()
+
+        assertNotNull(store.getList(LIST_ID))
+        assertNull(store.getListIncludingTrash(LIST_ID)?.deletedAt)
+    }
+
+    @Test
+    fun existingTombstoneIsPreserved() = runBlocking {
+        store.upsertLists(listOf(list))
+        store.markListDeleted(LIST_ID, Instant.parse("2024-01-01T00:00:00Z"))
+        enqueueEmptyDiscovery()
+
+        engine.pull()
+
+        assertEquals(Instant.parse("2024-01-01T00:00:00Z"), store.getListIncludingTrash(LIST_ID)?.deletedAt)
+        assertEquals(1, store.getListsIncludingTrash().count { it.listId == LIST_ID })
+    }
+
+    @Test
     fun authenticationFailureEscapesSyncEngineForWorkerStatusHandling() = runBlocking {
         server.enqueue(MockResponse().setResponseCode(401))
 
@@ -190,6 +242,16 @@ class SyncEngineTest {
             </d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>"""))
     }
 
+    private fun enqueueEmptyDiscovery() {
+        server.enqueue(multistatus("""<d:response><d:href>/remote.php/dav/</d:href><d:propstat><d:prop>
+            <d:current-user-principal><d:href>/principals/users/user/</d:href></d:current-user-principal></d:prop>
+            <d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>"""))
+        server.enqueue(multistatus("""<d:response><d:href>/principals/users/user/</d:href><d:propstat><d:prop>
+            <c:calendar-home-set><d:href>/calendars/user/</d:href></c:calendar-home-set></d:prop>
+            <d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>"""))
+        server.enqueue(multistatus(""))
+    }
+
     private fun multistatus(content: String, rootToken: String? = null): MockResponse {
         val token = rootToken?.let { "<d:sync-token>$it</d:sync-token>" }.orEmpty()
         return MockResponse().setResponseCode(207).setBody(
@@ -210,5 +272,6 @@ class SyncEngineTest {
 
     private companion object {
         const val LIST_ID = "22222222-2222-4222-8222-222222222222"
+        const val HIDDEN_LIST_ID = "33333333-3333-4333-8333-333333333333"
     }
 }
