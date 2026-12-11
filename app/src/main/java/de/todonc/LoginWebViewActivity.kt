@@ -17,6 +17,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
 /**
@@ -82,9 +83,17 @@ class LoginWebViewActivity : ComponentActivity() {
             insets
         }
 
+        val credentials = (application as ToDoNCApp).container.sessionManager.credentials
+        val accountIdAtLaunch = credentials.value?.accountId
         lifecycleScope.launch {
-            (application as ToDoNCApp).container.sessionManager.credentials.collect { credentials ->
-                if (credentials != null) finish()
+            credentials.collect { updatedCredentials ->
+                if (
+                    updatedCredentials != null &&
+                    !updatedCredentials.isLocal &&
+                    updatedCredentials.accountId != accountIdAtLaunch
+                ) {
+                    finish()
+                }
             }
         }
     }

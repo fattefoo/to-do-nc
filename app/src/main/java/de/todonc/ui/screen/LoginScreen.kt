@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -181,6 +182,8 @@ fun LoginScreen(
     language: AppLanguage = AppLanguage.SYSTEM,
     onLanguageChange: (AppLanguage) -> Unit = {},
     onLocalProfileConfirmed: () -> Unit = {},
+    showSkip: Boolean = true,
+    onBackToChoices: (() -> Unit)? = null,
 ) {
     var serverAddress by rememberSaveable { mutableStateOf("") }
     var showLocalNotice by rememberSaveable { mutableStateOf(false) }
@@ -200,6 +203,11 @@ fun LoginScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text("To Do NC", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        onBackToChoices?.let { onBack ->
+            TextButton(onClick = onBack, modifier = Modifier.testTag("add-account-back")) {
+                Text("Zurück zu Konto hinzufügen")
+            }
+        }
         Spacer(Modifier.height(12.dp))
         Text("Melde dich mit deinem Nextcloud-Konto an. Das App-Passwort wird sicher auf diesem Gerät gespeichert.")
         Spacer(Modifier.height(24.dp))
@@ -247,13 +255,15 @@ fun LoginScreen(
         ) {
             Text("Mit Nextcloud verbinden")
         }
-        Text(
-            "Überspringen",
-            modifier = Modifier.padding(top = 12.dp).clickable { showLocalNotice = true }.testTag("local-mode-skip"),
-            color = MaterialTheme.colorScheme.primary,
-            textDecoration = TextDecoration.Underline,
-            style = MaterialTheme.typography.bodyLarge,
-        )
+        if (showSkip) {
+            Text(
+                "Überspringen",
+                modifier = Modifier.padding(top = 12.dp).clickable { showLocalNotice = true }.testTag("local-mode-skip"),
+                color = MaterialTheme.colorScheme.primary,
+                textDecoration = TextDecoration.Underline,
+                style = MaterialTheme.typography.bodyLarge,
+            )
+        }
         if (state.isWorking) {
             Spacer(Modifier.height(20.dp))
             CircularProgressIndicator()
@@ -287,5 +297,67 @@ fun LoginScreen(
             },
             dismissButton = { TextButton(onClick = { showLocalNotice = false }) { Text("Abbrechen") } },
         )
+    }
+}
+
+@Composable
+fun AddAccountScreen(
+    state: LoginUiState,
+    language: AppLanguage,
+    hasLocalProfile: Boolean,
+    onLanguageChange: (AppLanguage) -> Unit,
+    onLocalProfileSelected: () -> Unit,
+    onConnect: (String) -> Unit,
+    onBack: () -> Unit,
+) {
+    var showNextcloudLogin by rememberSaveable { mutableStateOf(false) }
+    if (showNextcloudLogin) {
+        LoginScreen(
+            state = state,
+            onConnect = onConnect,
+            language = language,
+            onLanguageChange = onLanguageChange,
+            showSkip = false,
+            onBackToChoices = { showNextcloudLogin = false },
+        )
+    } else {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(24.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text("Konto hinzufügen", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(24.dp))
+            if (!hasLocalProfile) {
+                Button(
+                    onClick = onLocalProfileSelected,
+                    modifier = Modifier.fillMaxWidth().testTag("add-account-local"),
+                ) {
+                    Text("Lokales Profil")
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+            OutlinedButton(
+                onClick = { showNextcloudLogin = true },
+                modifier = Modifier.fillMaxWidth().testTag("add-account-nextcloud"),
+            ) {
+                Text("Nextcloud-Profil")
+            }
+            Spacer(Modifier.height(12.dp))
+            TextButton(onClick = onBack, modifier = Modifier.testTag("add-account-cancel")) {
+                Text("Abbrechen")
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                AppLanguage.entries.forEach { option ->
+                    TextButton(onClick = { onLanguageChange(option) }, enabled = language != option) {
+                        Text(languageName(option))
+                    }
+                }
+            }
+        }
     }
 }
