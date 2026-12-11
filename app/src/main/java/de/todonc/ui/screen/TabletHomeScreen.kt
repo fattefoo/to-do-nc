@@ -68,6 +68,7 @@ fun TabletHomeScreen(
     onCreateTask: (String) -> Unit,
     onOpenTask: (Task) -> Unit,
     onOpenTrash: () -> Unit,
+    localMode: Boolean = false,
 ) {
     val mainViewModel: MainViewModel = viewModel(factory = MainViewModelFactory(container))
     val lists by mainViewModel.lists.collectAsState()
@@ -119,6 +120,7 @@ fun TabletHomeScreen(
                     openTaskCounts = openTaskCounts,
                     accountName = accountName,
                     accountUrl = accountUrl,
+                    localMode = localMode,
                     onSync = mainViewModel::sync,
                     onOpenSearch = onOpenSearch,
                     onOpenSettings = onOpenSettings,
@@ -145,6 +147,7 @@ fun TabletHomeScreen(
             detailContent = { showAddFab, onQuickAddRequested ->
                 TabletDetailPane(
                     container = container,
+                    localMode = localMode,
                     scope = selected,
                     viewModel = detailViewModel,
                     showAddFab = showAddFab,
@@ -204,6 +207,7 @@ internal fun TabletTwoPaneLayout(
 @Composable
 private fun TabletDetailPane(
     container: AppContainer,
+    localMode: Boolean,
     scope: TabletScope,
     viewModel: TaskListViewModel,
     showAddFab: Boolean,
@@ -219,6 +223,7 @@ private fun TabletDetailPane(
 
     TaskListScreen(
         state = state,
+        localMode = localMode,
         onBack = {},
         showBack = false,
         showAddFab = showAddFab,
@@ -261,6 +266,6 @@ private fun TabletDetailPane(
             }
         },
         onPrintList = { ListPrinter.print(context, state.list, state.activeTasks + state.completedTasks) },
-        onSync = { SyncScheduler.enqueueOneTime(context) },
+        onSync = { if (!localMode) SyncScheduler.enqueueOneTime(context) },
     )
 }

@@ -14,11 +14,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.clickable
 import de.todonc.ui.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -177,8 +180,10 @@ fun LoginScreen(
     onConnect: (String) -> Unit,
     language: AppLanguage = AppLanguage.SYSTEM,
     onLanguageChange: (AppLanguage) -> Unit = {},
+    onLocalProfileConfirmed: () -> Unit = {},
 ) {
     var serverAddress by rememberSaveable { mutableStateOf("") }
+    var showLocalNotice by rememberSaveable { mutableStateOf(false) }
     val surfaceDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val inputColor = if (surfaceDark) Color(0xFFF5F5F5) else Color(0xFF151515)
     val labelColor = if (surfaceDark) Color(0xFFF5F5F5) else Color(0xFF1D1B20)
@@ -242,6 +247,13 @@ fun LoginScreen(
         ) {
             Text("Mit Nextcloud verbinden")
         }
+        Text(
+            "Überspringen",
+            modifier = Modifier.padding(top = 12.dp).clickable { showLocalNotice = true }.testTag("local-mode-skip"),
+            color = MaterialTheme.colorScheme.primary,
+            textDecoration = TextDecoration.Underline,
+            style = MaterialTheme.typography.bodyLarge,
+        )
         if (state.isWorking) {
             Spacer(Modifier.height(20.dp))
             CircularProgressIndicator()
@@ -261,5 +273,19 @@ fun LoginScreen(
                 }
             }
         }
+    }
+    if (showLocalNotice) {
+        AlertDialog(
+            onDismissRequest = { showLocalNotice = false },
+            title = { Text("Lokal verwenden?") },
+            text = { Text("Deine Daten werden nur auf diesem Gerät gespeichert. Du kannst sie später in ein Nextcloud-Konto übertragen.") },
+            confirmButton = {
+                TextButton(
+                    onClick = { showLocalNotice = false; onLocalProfileConfirmed() },
+                    modifier = Modifier.testTag("local-mode-confirm"),
+                ) { Text("Lokal fortfahren") }
+            },
+            dismissButton = { TextButton(onClick = { showLocalNotice = false }) { Text("Abbrechen") } },
+        )
     }
 }

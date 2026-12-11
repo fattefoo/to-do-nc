@@ -8,6 +8,7 @@ import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -53,6 +54,38 @@ class AppContainerTest {
             assertEquals(other, manager.credentials.value)
             assertEquals(listOf(other.accountId), manager.accounts.value.map { it.id })
             assertEquals(legacy.accountId, store.legacyAccountId())
+        } finally {
+            container.close()
+        }
+    }
+
+    @Test
+    fun localProfileUsesSeparateDatabaseAndRoomOnlyCalendarOperations() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = InMemoryCredentialStore().apply { save(AccountCredentials.Local) }
+        val container = AppContainer(context, "local-profile-test.db", store)
+        try {
+            assertEquals("to-do-nc-local.db", accountDatabaseName(store.activeAccountId(), store.legacyAccountId()))
+            container.sessionManager.createOrActivateLocalProfile()
+            container.sessionManager.createOrActivateLocalProfile()
+            assertEquals(1, container.sessionManager.accounts.value.size)
+            assertTrue(container.sessionManager.credentials.value?.isLocal == true)
+            assertEquals(de.todonc.data.sync.SyncSummary(), container.sessionManager.sync())
+            val parent = container.listRepository.createList("Parent", "#3366FF", null)
+            assertTrue(parent.href.startsWith("local://lists/"))
+            val child = container.listRepository.createList("Child", "#3366FF", parent.listId)
+            container.listRepository.renameList(child.listId, "Renamed")
+            container.listRepository.setColor(child.listId, "#112233")
+            container.listRepository.moveList(child.listId, null)
+            container.listRepository.deleteList(child.listId)
+            assertTrue(container.syncStore.getListIncludingTrash(child.listId)?.deletedAt != null)
+            container.listRepository.restoreDeletedList(child.listId)
+            assertEquals("Renamed", container.syncStore.getList(child.listId)?.name)
+
+            val firstMyDay = container.myDayRepository.ensureCalendar()
+            val secondMyDay = container.myDayRepository.ensureCalendar()
+            assertEquals(firstMyDay.listId, secondMyDay.listId)
+            assertEquals(1, container.syncStore.getLists().count { it.isMyDay })
         } finally {
             container.close()
         }

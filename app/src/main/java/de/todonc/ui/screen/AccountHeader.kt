@@ -28,7 +28,6 @@ import androidx.compose.material.icons.filled.ManageAccounts
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -46,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalConfiguration
 
 private val BADGE_COLORS = listOf(
     Color(0xFFE91E63),
@@ -167,20 +167,29 @@ fun AccountMenu(
     onManageAccounts: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
+    val tablet = LocalConfiguration.current.screenWidthDp >= 720
+    val menuSpacing = accountMenuSpacing(tablet)
     Surface(
         modifier = modifier,
         color = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
         tonalElevation = 2.dp,
     ) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-            HorizontalDivider(Modifier.padding(bottom = 12.dp))
-            AccountMenuItem("Konto hinzufügen", Icons.Default.PersonAdd, onAddAccount)
-            AccountMenuItem("Konten verwalten", Icons.Default.ManageAccounts, onManageAccounts)
-            AccountMenuItem("Einstellungen", Icons.Default.Settings, onOpenSettings, "account-menu-settings")
+        Column(
+            Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 20.dp).padding(top = menuSpacing)
+                .testTag("account-menu-options"),
+            verticalArrangement = Arrangement.spacedBy(menuSpacing),
+        ) {
+            AccountMenuItem("Konto hinzufügen", Icons.Default.PersonAdd, onAddAccount, "account-menu-add", tablet)
+            AccountMenuItem("Konten verwalten", Icons.Default.ManageAccounts, onManageAccounts, "account-menu-manage", tablet)
+            AccountMenuItem("Einstellungen", Icons.Default.Settings, onOpenSettings, "account-menu-settings", tablet)
         }
     }
 }
+
+internal fun accountMenuSpacing(tablet: Boolean): Dp = if (tablet) 32.dp else 24.dp
+internal fun accountMenuItemVerticalPadding(tablet: Boolean): Dp = if (tablet) 18.dp else 14.dp
+internal fun accountMenuIconSize(tablet: Boolean): Dp = if (tablet) 28.dp else 24.dp
 
 @Composable
 private fun AccountMenuItem(
@@ -188,15 +197,16 @@ private fun AccountMenuItem(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     onClick: () -> Unit,
     testTag: String? = null,
+    tablet: Boolean = false,
 ) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 14.dp)
+            .padding(horizontal = 8.dp, vertical = accountMenuItemVerticalPadding(tablet))
             .then(if (testTag == null) Modifier else Modifier.testTag(testTag)),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Icon(icon, contentDescription = null)
-        Text(label, style = MaterialTheme.typography.bodyLarge)
+        Icon(icon, contentDescription = null, modifier = Modifier.size(accountMenuIconSize(tablet)))
+        Text(label, style = if (tablet) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge)
     }
 }

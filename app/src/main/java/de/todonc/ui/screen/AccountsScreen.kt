@@ -77,7 +77,8 @@ fun AccountsScreen(
             accounts.forEach { account ->
                 val id = account.accountId
                 val isActive = id == activeAccountId
-                val name = account.displayName?.takeIf(String::isNotBlank) ?: account.loginName
+                val name = if (account.isLocal) account.displayName ?: "Lokales Profil"
+                    else account.displayName?.takeIf(String::isNotBlank) ?: account.loginName
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -90,9 +91,9 @@ fun AccountsScreen(
                     Spacer(Modifier.size(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(name, style = MaterialTheme.typography.titleMedium)
-                        Text(account.loginName, style = MaterialTheme.typography.bodySmall)
+                        Text(if (account.isLocal) "Lokal" else account.loginName, style = MaterialTheme.typography.bodySmall)
                         Text(
-                            account.serverUrl,
+                            if (account.isLocal) "Nur auf diesem Gerät gespeichert" else account.serverUrl,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -107,7 +108,7 @@ fun AccountsScreen(
                         onClick = { accountToRemove = account },
                         modifier = Modifier.testTag("account-remove-$id"),
                     ) {
-                        Icon(Icons.Default.Delete, contentDescription = t("Konto ${account.loginName} entfernen"))
+                        Icon(Icons.Default.Delete, contentDescription = t("Konto ${if (account.isLocal) "Lokal" else account.loginName} entfernen"))
                     }
                 }
             }

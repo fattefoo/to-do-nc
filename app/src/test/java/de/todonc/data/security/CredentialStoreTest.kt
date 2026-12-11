@@ -64,4 +64,25 @@ class CredentialStoreTest {
         assertEquals(listOf(StoredAccount(original.accountId, updated)), store.loadAll())
         assertEquals(updated, store.load())
     }
+
+    @Test
+    fun localProfileIsStableAndCoexistsWithNextcloudAccounts() {
+        val store = InMemoryCredentialStore()
+        val local = AccountCredentials.Local
+        store.save(local)
+        store.save(AccountCredentials.Local)
+        assertEquals(AccountCredentials.LOCAL_ACCOUNT_ID, local.accountId)
+        assertEquals(1, store.loadAll().size)
+        assertEquals(local, store.load())
+        assertEquals(null, store.legacyAccountId())
+
+        val server = AccountCredentials("https://cloud.example.test", "alice", "secret")
+        store.save(server)
+        assertEquals(2, store.loadAll().size)
+        assertEquals(setOf(local.accountId, server.accountId), store.loadAll().map { it.id }.toSet())
+        store.setActive(local.accountId)
+        assertEquals(local, store.load())
+        store.remove(local.accountId)
+        assertEquals(server, store.load())
+    }
 }

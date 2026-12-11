@@ -53,6 +53,7 @@ class SyncWorker(context: Context, parameters: WorkerParameters) : CoroutineWork
         val dependencies = dependenciesOverride ?: AppSyncWorkerDependencies(applicationContext)
         val store = dependencies.statusStore
         val credentials = dependencies.loadCredentials() ?: return Result.success()
+        if (credentials.isLocal) return Result.success()
         store.markStarted()
         return try {
             val summary = dependencies.createRunner(credentials).sync()

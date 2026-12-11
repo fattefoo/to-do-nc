@@ -207,6 +207,7 @@ fun TaskListScreen(
     onQuickAddTask: suspend (String, Due?, Reminder?, String?) -> Boolean = { _, _, _, _ -> false },
     onQuickAddRequested: (() -> Unit)? = null,
     showQuickAddTimingOptions: Boolean? = null,
+    localMode: Boolean = false,
 ) {
     var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
     var completedExpanded by remember(state.title) { mutableStateOf(true) }
@@ -297,6 +298,7 @@ fun TaskListScreen(
                     onMenuOpen = { listMenu = it },
                     onBack = onBack,
                     showBack = showBack,
+                    allowSharing = !localMode,
                     onMembers = { membersSheet = true },
                     onRename = { renamedListName = list?.name.orEmpty(); renameListDialog = true },
                     onSort = { listMenu = false; sortSheet = true },
@@ -328,7 +330,7 @@ fun TaskListScreen(
             }
         },
     ) { padding ->
-        PullToSync(onSync = onSync, enabled = !reorderableState.isAnyItemDragging) {
+        PullToSync(onSync = onSync, enabled = !localMode && !reorderableState.isAnyItemDragging) {
             Column(Modifier.fillMaxSize().padding(padding)) {
             if (sort != ListSort.MANUAL) {
                 SortBar(
@@ -466,7 +468,7 @@ fun TaskListScreen(
             }
         }
     }
-    if (membersSheet && list != null) {
+    if (membersSheet && list != null && !localMode) {
         MembersSheet(
             state = state,
             canManage = canWriteList && state.isOwner,
@@ -724,6 +726,7 @@ private fun ListHeader(
     shareCount: Int,
     hasList: Boolean,
     canManage: Boolean,
+    allowSharing: Boolean,
     menuOpen: Boolean,
     onMenuOpen: (Boolean) -> Unit,
     onBack: () -> Unit,
@@ -757,7 +760,7 @@ private fun ListHeader(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (hasList) {
+                if (hasList && allowSharing) {
                     IconButton(onClick = onMembers) {
                         if (shareCount >= 2) {
                             BadgedBox(badge = { Badge { Text("$shareCount") } }) {
@@ -775,7 +778,7 @@ private fun ListHeader(
                             DropdownMenuItem(text = { Text("Sortieren") }, leadingIcon = { Icon(Icons.Default.Sort, null) }, onClick = onSort)
                             DropdownMenuItem(text = { Text("Umbenennen") }, onClick = { onMenuOpen(false); onRename() })
                             DropdownMenuItem(text = { Text("Farbe ändern") }, leadingIcon = { Icon(Icons.Default.Palette, null) }, onClick = onColor)
-                            DropdownMenuItem(text = { Text("Teilen") }, leadingIcon = { Icon(Icons.Default.People, null) }, onClick = { onMenuOpen(false); onMembers() })
+                            if (allowSharing) DropdownMenuItem(text = { Text("Teilen") }, leadingIcon = { Icon(Icons.Default.People, null) }, onClick = { onMenuOpen(false); onMembers() })
                             DropdownMenuItem(text = { Text("Liste drucken") }, leadingIcon = { Icon(Icons.Default.Print, null) }, onClick = onPrint)
                             DropdownMenuItem(text = { Text("Löschen") }, leadingIcon = { Icon(Icons.Default.Delete, null) }, onClick = onDelete)
                         }

@@ -12,6 +12,7 @@ import de.todonc.data.mday.MyDayRepository
 import de.todonc.data.repo.TaskRepository
 import de.todonc.data.repo.TrashRepository
 import de.todonc.data.repo.ListRepository
+import de.todonc.data.repo.LocalCalendarApi
 import de.todonc.data.share.PrincipalSearchApi
 import de.todonc.data.share.SharingCalendarApi
 import de.todonc.data.share.SharingRepository
@@ -88,8 +89,11 @@ class ToDoNCApp : Application() {
             container.trashRepository.purgeExpired(container.settingsStore.settings.value.trashRetentionDays)
         }
         if (container.credentialStore.load() != null) {
-            SyncScheduler.enqueueOneTime(this)
-            SyncScheduler.schedulePeriodic(this)
+            if (container.credentialStore.load()?.isLocal == true) SyncScheduler.cancelAll(this)
+            else {
+                SyncScheduler.enqueueOneTime(this)
+                SyncScheduler.schedulePeriodic(this)
+            }
         }
     }
 }
@@ -149,8 +153,11 @@ class AppContainer(
         httpClient,
         syncStore,
         onCredentialsSaved = {
-            SyncScheduler.enqueueOneTime(applicationContext)
-            SyncScheduler.schedulePeriodic(applicationContext)
+            if (credentialStore.load()?.isLocal == true) SyncScheduler.cancelAll(applicationContext)
+            else {
+                SyncScheduler.enqueueOneTime(applicationContext)
+                SyncScheduler.schedulePeriodic(applicationContext)
+            }
             if (credentialStore.activeAccountId() != accountIdAtCreation) onAccountChanged()
         },
         onLogout = {
@@ -163,14 +170,22 @@ class AppContainer(
             else applicationContext.deleteDatabase(name)
         },
     )
-    val listRepository = ListRepository(syncStore, sessionManager, { sessionManager.sync() }, reminderScheduler)
+    private val isLocalAccount = credentialStore.load()?.isLocal == true
+    private val localCalendarApi = LocalCalendarApi(syncStore)
+    val listRepository = ListRepository(
+        syncStore,
+        if (isLocalAccount) localCalendarApi else sessionManager,
+        { sessionManager.sync() },
+        reminderScheduler,
+    )
     val trashRepository = TrashRepository(database.taskDao(), database.taskListDao(), taskRepository, listRepository)
     val sharingRepository = SharingRepository(
         database.taskListDao(), database.shareDao(), sessionManager, sessionManager,
         sync = { sessionManager.sync() },
     )
     val myDayRepository = MyDayRepository(
-        database.myDayDao(), syncStore, taskRepository, sessionManager,
+        database.myDayDao(), syncStore, taskRepository,
+        if (isLocalAccount) localCalendarApi else sessionManager,
         sync = { sessionManager.sync() },
     )
 
@@ -224,6 +239,7 @@ class SessionManager(
 
     suspend fun refreshProfile() {
         val current = mutableCredentials.value ?: return
+        if (current.isLocal) return
         val refreshed = credentialsWithProfile(current)
         if (refreshed.displayName != current.displayName && mutableCredentials.value == current) {
             saveCredentials(refreshed)
@@ -235,6 +251,15 @@ class SessionManager(
         mutableCredentials.value = credentials
         mutableAccounts.value = credentialStore.loadAll()
         onCredentialsSaved()
+    }
+
+    fun createOrActivateLocalProfile() {
+        val existing = credentialStore.loadAll().firstOrNull { it.credentials.isLocal }
+        if (existing != null) {
+            switchAccount(existing.id)
+            return
+        }
+        saveCredentials(AccountCredentials.Local)
     }
 
     fun switchAccount(id: String) {
@@ -266,6 +291,7 @@ class SessionManager(
 
     suspend fun sync(): SyncSummary {
         val account = mutableCredentials.value ?: error("Kein Nextcloud-Konto angemeldet")
+        if (account.isLocal) return SyncSummary()
         val davClient = DavClient(httpClient, account.serverUrl.toHttpUrl()) { account }
         val discovery = CalDavDiscovery(davClient)
         return SyncEngine(davClient, discovery, syncStore).sync()
@@ -273,6 +299,7 @@ class SessionManager(
 
     override suspend fun discoverCalendars(): List<de.todonc.domain.model.TaskList> {
         val account = mutableCredentials.value ?: error("Kein Nextcloud-Konto angemeldet")
+        if (account.isLocal) return syncStore.getLists()
         val davClient = DavClient(httpClient, account.serverUrl.toHttpUrl()) { account }
         val discovery = CalDavDiscovery(davClient)
         return discovery.listCalendars(discovery.calendarHome(discovery.principal()))
@@ -280,6 +307,13 @@ class SessionManager(
 
     override suspend fun createMyDayCalendar(name: String, color: String, metadata: de.todonc.data.caldav.ListMetadata): String {
         val account = mutableCredentials.value ?: error("Kein Nextcloud-Konto angemeldet")
+        if (account.isLocal) {
+            syncStore.upsertLists(listOf(de.todonc.domain.model.TaskList(
+                listId = metadata.listId, href = localHref(metadata.listId), name = name, color = color,
+                order = 0, isMyDay = true,
+            )))
+            return localHref(metadata.listId)
+        }
         val davClient = DavClient(httpClient, account.serverUrl.toHttpUrl()) { account }
         val discovery = CalDavDiscovery(davClient)
         val home = discovery.calendarHome(discovery.principal())
@@ -288,6 +322,7 @@ class SessionManager(
 
     override suspend fun createList(name: String, color: String, metadata: de.todonc.data.caldav.ListMetadata): String {
         val account = mutableCredentials.value ?: error("Kein Nextcloud-Konto angemeldet")
+        if (account.isLocal) return localHref(metadata.listId)
         val client = DavClient(httpClient, account.serverUrl.toHttpUrl()) { account }
         val discovery = CalDavDiscovery(client)
         val home = discovery.calendarHome(discovery.principal())
@@ -302,29 +337,34 @@ class SessionManager(
         metadata: de.todonc.data.caldav.ListMetadata?,
     ) {
         val account = mutableCredentials.value ?: error("Kein Nextcloud-Konto angemeldet")
+        if (account.isLocal) return
         val client = DavClient(httpClient, account.serverUrl.toHttpUrl()) { account }
         de.todonc.data.caldav.CalDavCalendarApi(client).updateList(list, name, color, order, metadata)
     }
 
     override suspend fun deleteList(list: de.todonc.domain.model.TaskList) {
         val account = mutableCredentials.value ?: error("Kein Nextcloud-Konto angemeldet")
+        if (account.isLocal) return
         val client = DavClient(httpClient, account.serverUrl.toHttpUrl()) { account }
         de.todonc.data.caldav.CalDavCalendarApi(client).deleteList(list)
     }
 
     override suspend fun shareList(list: de.todonc.domain.model.TaskList, principalHref: String, readOnly: Boolean) {
+        check(mutableCredentials.value?.isLocal != true) { "Lokale Listen können nicht geteilt werden." }
         sharingApi().shareList(list, principalHref, readOnly)
     }
 
     override suspend fun unshareList(list: de.todonc.domain.model.TaskList, principalHref: String) {
+        check(mutableCredentials.value?.isLocal != true) { "Lokale Listen können nicht geteilt werden." }
         sharingApi().unshareList(list, principalHref)
     }
 
     override suspend fun listShares(list: de.todonc.domain.model.TaskList): List<de.todonc.domain.model.Share> =
-        sharingApi().listShares(list)
+        if (mutableCredentials.value?.isLocal == true) emptyList() else sharingApi().listShares(list)
 
     override suspend fun searchPrincipals(query: String): List<de.todonc.data.caldav.Principal> {
         val account = mutableCredentials.value ?: error("Kein Nextcloud-Konto angemeldet")
+        if (account.isLocal) return emptyList()
         return CalDavDiscovery(DavClient(httpClient, account.serverUrl.toHttpUrl()) { account }).searchPrincipals(query)
     }
 
@@ -336,5 +376,11 @@ class SessionManager(
     }
 }
 
+private fun localHref(id: String) = "local://lists/$id"
+
 internal fun accountDatabaseName(activeId: String?, legacyId: String?): String =
-    if (activeId == null || activeId == legacyId) "to-do-nc.db" else "to-do-nc-$activeId.db"
+    when {
+        activeId == AccountCredentials.LOCAL_ACCOUNT_ID -> "to-do-nc-local.db"
+        activeId == null || activeId == legacyId -> "to-do-nc.db"
+        else -> "to-do-nc-$activeId.db"
+    }

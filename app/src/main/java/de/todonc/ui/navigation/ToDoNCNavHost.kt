@@ -106,6 +106,13 @@ fun ToDoNCNavHost(container: AppContainer, widgetTarget: WidgetTarget? = null) {
                     state = loginViewModel.state.collectAsState().value,
                     language = settings.language,
                     onLanguageChange = container.settingsStore::setLanguage,
+                    onLocalProfileConfirmed = {
+                        container.sessionManager.createOrActivateLocalProfile()
+                        navController.navigate(MAIN) {
+                            popUpTo(LOGIN) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    },
                     onConnect = { serverUrl ->
                         loginViewModel.connect(serverUrl) { url ->
                             context.startActivity(
@@ -121,8 +128,9 @@ fun ToDoNCNavHost(container: AppContainer, widgetTarget: WidgetTarget? = null) {
                 if (tablet) {
                     TabletHomeScreen(
                         container = container,
-                        accountName = credentials?.displayName?.takeIf(String::isNotBlank) ?: credentials?.loginName.orEmpty(),
-                        accountUrl = credentials?.serverUrl.orEmpty(),
+                        localMode = credentials?.isLocal == true,
+                        accountName = accountDisplayName(credentials),
+                        accountUrl = if (credentials?.isLocal == true) "Lokal gespeichert" else credentials?.serverUrl.orEmpty(),
                         onOpenSearch = { navController.navigate(SEARCH) },
                         onOpenSettings = { navController.navigate(SETTINGS) },
                         onAddAccount = { navController.navigate(LOGIN) },
@@ -140,8 +148,9 @@ fun ToDoNCNavHost(container: AppContainer, widgetTarget: WidgetTarget? = null) {
                         shareState = mainViewModel.shareState.collectAsState().value,
                         lists = mainViewModel.lists.collectAsState().value,
                         openTaskCounts = mainViewModel.openTaskCounts.collectAsState().value,
-                        accountName = credentials?.displayName?.takeIf(String::isNotBlank) ?: credentials?.loginName.orEmpty(),
-                        accountUrl = credentials?.serverUrl.orEmpty(),
+                        accountName = accountDisplayName(credentials),
+                        accountUrl = if (credentials?.isLocal == true) "Lokal gespeichert" else credentials?.serverUrl.orEmpty(),
+                        localMode = credentials?.isLocal == true,
                         onSync = mainViewModel::sync,
                         onOpenSearch = { navController.navigate(SEARCH) },
                         onOpenSettings = { navController.navigate(SETTINGS) },
@@ -192,6 +201,7 @@ fun ToDoNCNavHost(container: AppContainer, widgetTarget: WidgetTarget? = null) {
                 SettingsScreen(
                     settings = container.settingsStore.settings.collectAsState().value,
                     syncStatus = container.syncStatusStore.status.collectAsState().value,
+                    localMode = credentials?.isLocal == true,
                     onBack = { navController.popBackStack() },
                     onSync = settingsViewModel::sync,
                     onThemeChange = container.settingsStore::setThemeMode,
@@ -232,6 +242,7 @@ fun ToDoNCNavHost(container: AppContainer, widgetTarget: WidgetTarget? = null) {
                 val context = LocalContext.current
                 TaskListScreen(
                     state = routeState,
+                    localMode = credentials?.isLocal == true,
                     onBack = { navController.popBackStack() },
                     onCreateTask = { targetListId -> navController.navigate("task-detail/$targetListId") },
                     onQuickAddTask = viewModel::addQuickTask,
@@ -263,7 +274,7 @@ fun ToDoNCNavHost(container: AppContainer, widgetTarget: WidgetTarget? = null) {
                         }
                     },
                     onPrintList = { ListPrinter.print(context, routeState.list, routeState.activeTasks + routeState.completedTasks) },
-                    onSync = { SyncScheduler.enqueueOneTime(context) },
+                    onSync = { if (credentials?.isLocal != true) SyncScheduler.enqueueOneTime(context) },
                 )
             }
             composable(SMART_VIEW, arguments = listOf(navArgument("filter") { type = NavType.StringType })) { entry ->
@@ -278,6 +289,7 @@ fun ToDoNCNavHost(container: AppContainer, widgetTarget: WidgetTarget? = null) {
                 val context = LocalContext.current
                 TaskListScreen(
                     state = routeState,
+                    localMode = credentials?.isLocal == true,
                     onBack = { navController.popBackStack() },
                     onCreateTask = { targetListId -> navController.navigate("task-detail/$targetListId") },
                     onQuickAddTask = viewModel::addQuickTask,
@@ -299,7 +311,7 @@ fun ToDoNCNavHost(container: AppContainer, widgetTarget: WidgetTarget? = null) {
                     onLeaveList = {},
                     onSetColor = {},
                     onDeleteList = {},
-                    onSync = { SyncScheduler.enqueueOneTime(context) },
+                    onSync = { if (credentials?.isLocal != true) SyncScheduler.enqueueOneTime(context) },
                 )
             }
             composable(
@@ -340,11 +352,16 @@ fun ToDoNCNavHost(container: AppContainer, widgetTarget: WidgetTarget? = null) {
                     onOpenAttachment = viewModel::openAttachment,
                     onClearOpenedAttachment = viewModel::clearOpenedAttachment,
                     onAttachmentOpenFailure = viewModel::reportAttachmentOpenFailure,
+                    localMode = credentials?.isLocal == true,
                 )
             }
         }
     }
 }
+
+private fun accountDisplayName(credentials: de.todonc.data.security.AccountCredentials?): String =
+    if (credentials?.isLocal == true) credentials.displayName ?: "Lokales Profil"
+    else credentials?.displayName?.takeIf(String::isNotBlank) ?: credentials?.loginName.orEmpty()
 
 private class SearchViewModelFactory(private val taskDao: de.todonc.data.local.dao.TaskDao) : androidx.lifecycle.ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")

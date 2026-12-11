@@ -64,6 +64,7 @@ fun SettingsScreen(
     onDynamicColorChange: (Boolean) -> Unit,
     onLanguageChange: (AppLanguage) -> Unit = {},
     onTrashRetentionChange: (Int) -> Unit = {},
+    localMode: Boolean = false,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -97,16 +98,20 @@ fun SettingsScreen(
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text("Synchronisierung", style = MaterialTheme.typography.titleLarge)
-            val syncText = when {
-                syncStatus.isRunning -> "Synchronisierung läuft …"
-                syncStatus.lastError != null -> "Fehler: ${syncStatus.lastError}"
-                syncStatus.lastSuccessAt != null -> "Zuletzt erfolgreich: ${formatInstant(syncStatus.lastSuccessAt)}"
-                else -> "Noch nicht synchronisiert"
+            Text(if (localMode) "Lokaler Modus" else "Synchronisierung", style = MaterialTheme.typography.titleLarge)
+            if (localMode) {
+                Text("Deine Daten werden nur auf diesem Gerät gespeichert. Es wird nicht mit Nextcloud synchronisiert.")
+            } else {
+                val syncText = when {
+                    syncStatus.isRunning -> "Synchronisierung läuft …"
+                    syncStatus.lastError != null -> "Fehler: ${syncStatus.lastError}"
+                    syncStatus.lastSuccessAt != null -> "Zuletzt erfolgreich: ${formatInstant(syncStatus.lastSuccessAt)}"
+                    else -> "Noch nicht synchronisiert"
+                }
+                Text(syncText)
+                Text("Intervall: alle 15 Minuten", style = MaterialTheme.typography.bodyMedium)
+                Button(onClick = onSync, enabled = !syncStatus.isRunning) { Text("Jetzt synchronisieren") }
             }
-            Text(syncText)
-            Text("Intervall: alle 15 Minuten", style = MaterialTheme.typography.bodyMedium)
-            Button(onClick = onSync, enabled = !syncStatus.isRunning) { Text("Jetzt synchronisieren") }
 
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
             Text("Benachrichtigungen", style = MaterialTheme.typography.titleLarge)
