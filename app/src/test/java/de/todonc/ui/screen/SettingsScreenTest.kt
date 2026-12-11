@@ -35,6 +35,25 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun permanentTrashProfilesSwitchCallsSettingsHandler() {
+        var changed: Boolean? = null
+        composeRule.setContent {
+            SettingsScreen(
+                settings = AppSettings(),
+                syncStatus = SyncStatus(),
+                onBack = {},
+                onSync = {},
+                onThemeChange = {},
+                onDynamicColorChange = {},
+                onTrashShowAllProfilesChange = { changed = it },
+            )
+        }
+
+        composeRule.onNodeWithTag("settings-trash-show-all").performScrollTo().performClick()
+        assertEquals(true, changed)
+    }
+
+    @Test
     fun accountsScreenShowsAccountsAndConfirmsSwitchAndRemoval() {
         val first = AccountCredentials("https://cloud.example", "alice", "test", "Alice")
         val second = AccountCredentials("https://other.example", "bob", "test", "Bob")

@@ -124,6 +124,8 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.activity.compose.BackHandler
 import de.todonc.data.caldav.Principal
+import de.todonc.data.security.StoredAccount
+import de.todonc.data.transfer.TransferResult
 import de.todonc.domain.model.Due
 import de.todonc.domain.model.Reminder
 import de.todonc.domain.model.Share
@@ -207,6 +209,12 @@ fun TaskListScreen(
     onQuickAddTask: suspend (String, Due?, Reminder?, String?) -> Boolean = { _, _, _, _ -> false },
     onQuickAddRequested: (() -> Unit)? = null,
     showQuickAddTimingOptions: Boolean? = null,
+    localMode: Boolean = false,
+    transferTargets: List<StoredAccount> = emptyList(),
+    onTransferList: suspend (String, String, String, Boolean) -> TransferResult = { _, _, _, _ ->
+        TransferResult.Failure("Listenübertragung ist nicht verfügbar.")
+    },
+    onTransferComplete: (Boolean) -> Unit = {},
 ) {
     var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
     var completedExpanded by remember(state.title) { mutableStateOf(true) }
@@ -227,8 +235,20 @@ fun TaskListScreen(
     val list = state.list
     var renameListDialog by remember { mutableStateOf(false) }
     var renamedListName by remember(list?.listId, list?.name) { mutableStateOf(list?.name.orEmpty()) }
+    var transferDialog by remember { mutableStateOf(false) }
+    var duplicateRenameDialog by remember { mutableStateOf(false) }
+    var transferTitle by remember(list?.listId, list?.name) { mutableStateOf(list?.name.orEmpty()) }
+    var collisionTitle by remember(list?.listId, list?.name) { mutableStateOf(list?.name.orEmpty()) }
+    var transferTargetId by remember(list?.listId) {
+        mutableStateOf(transferTargets.firstOrNull { !it.credentials.isLocal }?.id.orEmpty())
+    }
+    var deleteTransferSource by remember { mutableStateOf(true) }
+    var targetSelectorExpanded by remember { mutableStateOf(false) }
+    var transferBusy by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val snackbarScope = rememberCoroutineScope()
+    val transferScope = rememberCoroutineScope()
+    val context = LocalContext.current
     var deleteGeneration by remember(list?.listId) { mutableIntStateOf(0) }
     fun showUndoSnackbar(message: String) {
         snackbarScope.launch {
@@ -243,9 +263,45 @@ fun TaskListScreen(
     val allTasks = state.activeTasks + state.completedTasks
     val selectedTasks = allTasks.filter { it.uid in selected }
     val canWriteList = list != null && !list.readOnly
+    val availableTransferTargets = transferTargets.filterNot { it.credentials.isLocal }
     val allInMyDay = selectedTasks.isNotEmpty() && selectedTasks.all { it.uid in state.myDayTaskUids }
     val sortedActive = sortTasks(state.activeTasks, sort, sortAscending)
     val sortedCompleted = sortTasks(state.completedTasks, sort, sortAscending)
+
+    fun submitTransfer(title: String) {
+        val sourceListId = list?.listId ?: return
+        if (transferTargetId.isBlank() || transferBusy) return
+        transferScope.launch {
+            transferBusy = true
+            when (val result = onTransferList(sourceListId, transferTargetId, title.trim(), deleteTransferSource)) {
+                is TransferResult.Success -> {
+                    transferDialog = false
+                    duplicateRenameDialog = false
+                    if (deleteTransferSource) {
+                        android.widget.Toast.makeText(
+                            context,
+                            AppStrings.translate("Liste erfolgreich übertragen."),
+                            android.widget.Toast.LENGTH_SHORT,
+                        ).show()
+                        onTransferComplete(true)
+                    } else {
+                        snackbar.showSnackbar(AppStrings.translate("Liste erfolgreich übertragen."))
+                    }
+                }
+                is TransferResult.DuplicateListTitle -> {
+                    transferDialog = false
+                    collisionTitle = title.trim()
+                    duplicateRenameDialog = true
+                }
+                is TransferResult.Failure -> {
+                    transferDialog = false
+                    duplicateRenameDialog = false
+                    snackbar.showSnackbar(AppStrings.translate("Übertragung fehlgeschlagen: ${result.message}"))
+                }
+            }
+            transferBusy = false
+        }
+    }
     var manualOrder by remember(list?.listId) { mutableStateOf<List<Task>>(emptyList()) }
     val reorderableState = rememberReorderableLazyListState(listState) { from, to ->
         if (sort == ListSort.MANUAL) {
@@ -293,16 +349,25 @@ fun TaskListScreen(
                     shareCount = list?.memberCount ?: state.shares.size,
                     hasList = list != null,
                     canManage = canWriteList,
+                    canDelete = state.isOwner,
                     menuOpen = listMenu,
                     onMenuOpen = { listMenu = it },
                     onBack = onBack,
                     showBack = showBack,
+                    allowSharing = !localMode,
                     onMembers = { membersSheet = true },
                     onRename = { renamedListName = list?.name.orEmpty(); renameListDialog = true },
                     onSort = { listMenu = false; sortSheet = true },
                     onColor = { listMenu = false; colorSheet = true },
                     onPrint = { listMenu = false; onPrintList() },
                     onDelete = { listMenu = false; confirmListDelete = true },
+                    allowTransfer = localMode,
+                    onTransfer = {
+                        transferTitle = list?.name.orEmpty()
+                        transferTargetId = availableTransferTargets.firstOrNull()?.id.orEmpty()
+                        deleteTransferSource = true
+                        transferDialog = true
+                    },
                 )
             }
         },
@@ -328,7 +393,7 @@ fun TaskListScreen(
             }
         },
     ) { padding ->
-        PullToSync(onSync = onSync, enabled = !reorderableState.isAnyItemDragging) {
+        PullToSync(onSync = onSync, enabled = !localMode && !reorderableState.isAnyItemDragging) {
             Column(Modifier.fillMaxSize().padding(padding)) {
             if (sort != ListSort.MANUAL) {
                 SortBar(
@@ -466,7 +531,7 @@ fun TaskListScreen(
             }
         }
     }
-    if (membersSheet && list != null) {
+    if (membersSheet && list != null && !localMode) {
         MembersSheet(
             state = state,
             canManage = canWriteList && state.isOwner,
@@ -551,6 +616,100 @@ fun TaskListScreen(
                 TextButton(onClick = { renameListDialog = false; onRenameList(renamedListName.trim()) }) { Text("Speichern") }
             },
             dismissButton = { TextButton(onClick = { renameListDialog = false }) { Text("Abbrechen") } },
+        )
+    }
+    if (transferDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!transferBusy) transferDialog = false },
+            title = { Text("In anderes Profil verschieben") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedTextField(
+                        modifier = Modifier.fillMaxWidth().testTag("list-transfer-title"),
+                        value = transferTitle,
+                        onValueChange = { transferTitle = it },
+                        label = { Text("Listenname") },
+                        singleLine = true,
+                        enabled = !transferBusy,
+                    )
+                    if (availableTransferTargets.isEmpty()) {
+                        Text("Kein Nextcloud-Profil vorhanden. Füge zuerst ein Nextcloud-Profil hinzu.")
+                    } else {
+                        Box {
+                            Button(
+                                onClick = { targetSelectorExpanded = true },
+                                enabled = !transferBusy,
+                                modifier = Modifier.fillMaxWidth().testTag("list-transfer-target-selector"),
+                            ) {
+                                Text(availableTransferTargets.firstOrNull { it.id == transferTargetId }?.credentials?.let {
+                                    it.displayName?.takeIf(String::isNotBlank) ?: it.loginName
+                                } ?: "Nextcloud-Profil auswählen")
+                            }
+                            DropdownMenu(
+                                expanded = targetSelectorExpanded,
+                                onDismissRequest = { targetSelectorExpanded = false },
+                            ) {
+                                availableTransferTargets.forEach { account ->
+                                    DropdownMenuItem(
+                                        text = { Text(account.credentials.displayName?.takeIf(String::isNotBlank) ?: account.credentials.loginName) },
+                                        onClick = { transferTargetId = account.id; targetSelectorExpanded = false },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Aus Quelle löschen", modifier = Modifier.weight(1f))
+                        androidx.compose.material3.Switch(
+                            checked = deleteTransferSource,
+                            onCheckedChange = { deleteTransferSource = it },
+                            enabled = !transferBusy,
+                            modifier = Modifier.testTag("list-transfer-delete-source"),
+                        )
+                    }
+                    if (transferBusy) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            CircularProgressIndicator(modifier = Modifier.size(22.dp))
+                            Text("Liste wird übertragen …")
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { submitTransfer(transferTitle) },
+                    enabled = !transferBusy && availableTransferTargets.isNotEmpty() && transferTitle.isNotBlank() && transferTargetId.isNotBlank(),
+                ) { Text("Verschieben") }
+            },
+            dismissButton = {
+                TextButton(onClick = { transferDialog = false }, enabled = !transferBusy) { Text("Abbrechen") }
+            },
+        )
+    }
+    if (duplicateRenameDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!transferBusy) duplicateRenameDialog = false },
+            title = { Text("Liste umbenennen") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Im Zielprofil gibt es bereits eine Liste mit diesem Namen. Bitte wähle einen anderen Namen.")
+                    OutlinedTextField(
+                        modifier = Modifier.fillMaxWidth().testTag("list-transfer-rename-field"),
+                        value = collisionTitle,
+                        onValueChange = { collisionTitle = it },
+                        label = { Text("Neuer Listenname") },
+                        singleLine = true,
+                        enabled = !transferBusy,
+                    )
+                    if (transferBusy) CircularProgressIndicator()
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { submitTransfer(collisionTitle) }, enabled = !transferBusy && collisionTitle.isNotBlank()) {
+                    Text("Erneut übertragen")
+                }
+            },
+            dismissButton = { TextButton(onClick = { duplicateRenameDialog = false }, enabled = !transferBusy) { Text("Abbrechen") } },
         )
     }
 }
@@ -724,6 +883,8 @@ private fun ListHeader(
     shareCount: Int,
     hasList: Boolean,
     canManage: Boolean,
+    canDelete: Boolean,
+    allowSharing: Boolean,
     menuOpen: Boolean,
     onMenuOpen: (Boolean) -> Unit,
     onBack: () -> Unit,
@@ -734,6 +895,8 @@ private fun ListHeader(
     onColor: () -> Unit,
     onPrint: () -> Unit,
     onDelete: () -> Unit,
+    allowTransfer: Boolean = false,
+    onTransfer: () -> Unit = {},
 ) {
     Surface(color = MaterialTheme.colorScheme.surface) {
         Row(
@@ -757,7 +920,7 @@ private fun ListHeader(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (hasList) {
+                if (hasList && allowSharing) {
                     IconButton(onClick = onMembers) {
                         if (shareCount >= 2) {
                             BadgedBox(badge = { Badge { Text("$shareCount") } }) {
@@ -775,9 +938,14 @@ private fun ListHeader(
                             DropdownMenuItem(text = { Text("Sortieren") }, leadingIcon = { Icon(Icons.Default.Sort, null) }, onClick = onSort)
                             DropdownMenuItem(text = { Text("Umbenennen") }, onClick = { onMenuOpen(false); onRename() })
                             DropdownMenuItem(text = { Text("Farbe ändern") }, leadingIcon = { Icon(Icons.Default.Palette, null) }, onClick = onColor)
-                            DropdownMenuItem(text = { Text("Teilen") }, leadingIcon = { Icon(Icons.Default.People, null) }, onClick = { onMenuOpen(false); onMembers() })
+                            if (allowSharing) DropdownMenuItem(text = { Text("Teilen") }, leadingIcon = { Icon(Icons.Default.People, null) }, onClick = { onMenuOpen(false); onMembers() })
+                            if (allowTransfer) DropdownMenuItem(
+                                text = { Text("In anderes Profil verschieben") },
+                                leadingIcon = { Icon(Icons.Default.DriveFileMove, null) },
+                                onClick = { onMenuOpen(false); onTransfer() },
+                            )
                             DropdownMenuItem(text = { Text("Liste drucken") }, leadingIcon = { Icon(Icons.Default.Print, null) }, onClick = onPrint)
-                            DropdownMenuItem(text = { Text("Löschen") }, leadingIcon = { Icon(Icons.Default.Delete, null) }, onClick = onDelete)
+                            if (canDelete) DropdownMenuItem(text = { Text("Löschen") }, leadingIcon = { Icon(Icons.Default.Delete, null) }, onClick = onDelete)
                         }
                     }
                 }

@@ -8,8 +8,6 @@ import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -30,6 +28,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -67,9 +66,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -78,6 +79,10 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -130,6 +135,7 @@ fun MainScreen(
     selectedFilter: TaskViewFilter? = null,
     trashCount: Int = 0,
     onOpenTrash: () -> Unit = {},
+    localMode: Boolean = false,
 ) {
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
@@ -137,6 +143,9 @@ fun MainScreen(
     val editableLists = lists.filterNot(TaskList::readOnly)
     var exactAlarmAllowed by remember { mutableStateOf(ReminderScheduler.canScheduleExactAlarms(context)) }
     var accountMenuOpen by remember { mutableStateOf(false) }
+    var rootBounds by remember { mutableStateOf(Rect.Zero) }
+    var rootSize by remember { mutableStateOf(IntSize.Zero) }
+    var accountHeaderBounds by remember { mutableStateOf(Rect.Zero) }
     var dialog by remember { mutableStateOf<ListDialog?>(null) }
     var shareDialogList by remember { mutableStateOf<TaskList?>(null) }
     val smartViews = listOf(
@@ -161,14 +170,20 @@ fun MainScreen(
 
     val tree = ListTreeBuilder.build(editableLists)
     val lastSync = state.lastSyncAt ?: lists.mapNotNull(TaskList::lastSyncAt).maxOrNull()
-    Box(Modifier.fillMaxSize()) {
+    Box(
+        Modifier.fillMaxSize().testTag("main-screen-root")
+            .onGloballyPositioned {
+                rootBounds = it.boundsInWindow()
+                rootSize = it.size
+            },
+    ) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             snackbarHost = { SnackbarHost(snackbar) },
         ) { padding ->
             Column(Modifier.fillMaxSize().padding(padding).navigationBarsPadding()) {
-                PullToSync(onSync = onSync, modifier = Modifier.weight(1f)) {
+                PullToSync(onSync = onSync, modifier = Modifier.weight(1f), enabled = !localMode) {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize().testTag("list-tree"),
                         contentPadding = PaddingValues(bottom = 8.dp),
@@ -181,6 +196,7 @@ fun MainScreen(
                             onToggleAccountMenu = { accountMenuOpen = !accountMenuOpen },
                             onCloseAccountMenu = { accountMenuOpen = false },
                             onOpenSearch = onOpenSearch,
+                            onBoundsChanged = { accountHeaderBounds = it },
                         )
                     }
                     items(smartViews, key = { it.third.name }) { (label, icon, filter) ->
@@ -240,7 +256,7 @@ fun MainScreen(
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 de.todonc.ui.Text("Noch keine Listen", style = MaterialTheme.typography.titleMedium)
-                                de.todonc.ui.Text("Deine Nextcloud-Listen erscheinen hier nach der Synchronisierung.")
+                                de.todonc.ui.Text(if (localMode) "Erstelle eine Liste, um lokal gespeicherte Aufgaben anzulegen." else "Deine Nextcloud-Listen erscheinen hier nach der Synchronisierung.")
                             }
                         }
                     } else {
@@ -259,15 +275,29 @@ fun MainScreen(
                     count = trashCount,
                     onClick = onOpenTrash,
                 )
-                SyncStatus(state.copy(lastSyncAt = lastSync))
+                if (localMode) {
+                    de.todonc.ui.Text("Nur lokal gespeichert · keine Synchronisierung", modifier = Modifier.fillMaxWidth().padding(12.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else SyncStatus(state.copy(lastSyncAt = lastSync))
             }
         }
-        AccountMenuOverlay(
-            visible = accountMenuOpen,
-            onAddAccount = { accountMenuOpen = false; onAddAccount() },
-            onManageAccounts = { accountMenuOpen = false; onManageAccounts() },
-            onOpenSettings = { accountMenuOpen = false; onOpenSettings() },
-        )
+        if (rootSize.height > 0 && accountHeaderBounds.height > 0f) {
+            val density = LocalDensity.current
+            val overlayLeft = (accountHeaderBounds.left - rootBounds.left).toInt()
+            val overlayTop = (accountHeaderBounds.bottom - rootBounds.top).toInt()
+            val overlayHeight = (rootSize.height - overlayTop).coerceAtLeast(0)
+            val overlayWidth = accountHeaderBounds.width.toInt().coerceAtLeast(0)
+            AccountMenuOverlay(
+                visible = accountMenuOpen,
+                modifier = Modifier.offset { IntOffset(overlayLeft, overlayTop) }
+                    .size(
+                        with(density) { overlayWidth.toDp() },
+                        with(density) { overlayHeight.toDp() },
+                    ),
+                onAddAccount = { accountMenuOpen = false; onAddAccount() },
+                onManageAccounts = { accountMenuOpen = false; onManageAccounts() },
+                onOpenSettings = { accountMenuOpen = false; onOpenSettings() },
+            )
+        }
     }
 
     dialog?.let { active ->
@@ -280,6 +310,7 @@ fun MainScreen(
             onColor = { list, color -> dialog = null; onSetListColor(list.listId, color) },
             onMove = { list, parent -> dialog = null; onMoveList(list.listId, parent) },
             onDelete = { list -> dialog = null; onDeleteList(list.listId) },
+            localMode = localMode,
         )
     }
     shareDialogList?.let { list ->
@@ -303,17 +334,18 @@ fun MainScreen(
 @Composable
 private fun AccountMenuOverlay(
     visible: Boolean,
+    modifier: Modifier = Modifier,
     onAddAccount: () -> Unit,
     onManageAccounts: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     AnimatedVisibility(
         visible = visible,
-        modifier = Modifier.fillMaxSize(),
+        modifier = modifier.testTag("account-menu-overlay"),
         enter = expandVertically(expandFrom = Alignment.Top, animationSpec = tween(250)) +
-            slideInVertically(animationSpec = tween(250)) { -it / 8 } + fadeIn(tween(200)),
+            slideInVertically(animationSpec = tween(250)) { -it },
         exit = shrinkVertically(shrinkTowards = Alignment.Top, animationSpec = tween(220)) +
-            slideOutVertically(animationSpec = tween(220)) { -it / 8 } + fadeOut(tween(150)),
+            slideOutVertically(animationSpec = tween(220)) { -it },
     ) {
         AccountMenu(
             modifier = Modifier.fillMaxSize(),
@@ -405,12 +437,13 @@ internal fun ListManagementDialog(
     onColor: (TaskList, String) -> Unit,
     onMove: (TaskList, String?) -> Unit,
     onDelete: (TaskList) -> Unit,
+    localMode: Boolean = false,
 ) {
     if (dialog is ListDialog.Delete) {
         AlertDialog(
             onDismissRequest = onDismiss,
             title = { Text("Liste löschen?") },
-            text = { Text("„${dialog.list.name}“ wird aus Nextcloud gelöscht und in den Nextcloud-Papierkorb verschoben. Aufgaben in dieser Liste werden ebenfalls entfernt.") },
+            text = { Text(if (localMode) "„${dialog.list.name}“ wird lokal gelöscht und in den Papierkorb verschoben. Aufgaben in dieser Liste werden ebenfalls entfernt." else "„${dialog.list.name}“ wird aus Nextcloud gelöscht und in den Nextcloud-Papierkorb verschoben. Aufgaben in dieser Liste werden ebenfalls entfernt.") },
             confirmButton = { TextButton(onClick = { onDelete(dialog.list) }) { Text("Löschen") } },
             dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
         )

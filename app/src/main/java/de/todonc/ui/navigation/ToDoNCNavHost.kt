@@ -49,6 +49,7 @@ import de.todonc.ui.screen.TrashViewModel
 import de.todonc.ui.screen.TrashViewModelFactory
 import de.todonc.ui.screen.TaskViewFilter
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 
 private const val LOGIN = "login"
 private const val MAIN = "main"
@@ -69,6 +70,7 @@ fun ToDoNCNavHost(container: AppContainer, widgetTarget: WidgetTarget? = null) {
     var handledWidgetTarget by remember { mutableStateOf<WidgetTarget?>(null) }
 
     LaunchedEffect(credentials) {
+        if (container.isClosed) return@LaunchedEffect
         if (credentials == null) {
             navController.navigate(LOGIN) {
                 popUpTo(navController.graph.id) { inclusive = true }
@@ -83,6 +85,7 @@ fun ToDoNCNavHost(container: AppContainer, widgetTarget: WidgetTarget? = null) {
     }
 
     LaunchedEffect(widgetTarget, credentials) {
+        if (container.isClosed) return@LaunchedEffect
         val target = widgetTarget ?: return@LaunchedEffect
         if (credentials == null || target == handledWidgetTarget) return@LaunchedEffect
         handledWidgetTarget = target
@@ -106,6 +109,9 @@ fun ToDoNCNavHost(container: AppContainer, widgetTarget: WidgetTarget? = null) {
                     state = loginViewModel.state.collectAsState().value,
                     language = settings.language,
                     onLanguageChange = container.settingsStore::setLanguage,
+                    onLocalProfileConfirmed = {
+                        container.sessionManager.createOrActivateLocalProfile()
+                    },
                     onConnect = { serverUrl ->
                         loginViewModel.connect(serverUrl) { url ->
                             context.startActivity(
@@ -121,8 +127,9 @@ fun ToDoNCNavHost(container: AppContainer, widgetTarget: WidgetTarget? = null) {
                 if (tablet) {
                     TabletHomeScreen(
                         container = container,
-                        accountName = credentials?.displayName?.takeIf(String::isNotBlank) ?: credentials?.loginName.orEmpty(),
-                        accountUrl = credentials?.serverUrl.orEmpty(),
+                        localMode = credentials?.isLocal == true,
+                        accountName = accountDisplayName(credentials),
+                        accountUrl = if (credentials?.isLocal == true) "Lokal gespeichert" else credentials?.serverUrl.orEmpty(),
                         onOpenSearch = { navController.navigate(SEARCH) },
                         onOpenSettings = { navController.navigate(SETTINGS) },
                         onAddAccount = { navController.navigate(LOGIN) },
@@ -140,8 +147,9 @@ fun ToDoNCNavHost(container: AppContainer, widgetTarget: WidgetTarget? = null) {
                         shareState = mainViewModel.shareState.collectAsState().value,
                         lists = mainViewModel.lists.collectAsState().value,
                         openTaskCounts = mainViewModel.openTaskCounts.collectAsState().value,
-                        accountName = credentials?.displayName?.takeIf(String::isNotBlank) ?: credentials?.loginName.orEmpty(),
-                        accountUrl = credentials?.serverUrl.orEmpty(),
+                        accountName = accountDisplayName(credentials),
+                        accountUrl = if (credentials?.isLocal == true) "Lokal gespeichert" else credentials?.serverUrl.orEmpty(),
+                        localMode = credentials?.isLocal == true,
                         onSync = mainViewModel::sync,
                         onOpenSearch = { navController.navigate(SEARCH) },
                         onOpenSettings = { navController.navigate(SETTINGS) },
@@ -184,6 +192,7 @@ fun ToDoNCNavHost(container: AppContainer, widgetTarget: WidgetTarget? = null) {
                     onSwitchAccount = container.sessionManager::switchAccount,
                     onRemoveAccount = container.sessionManager::removeAccount,
                     onLogout = settingsViewModel::logout,
+                    onTransferLocalProfile = container.completeProfileTransferService::transfer,
                 )
             }
             composable(SETTINGS) {
@@ -192,6 +201,7 @@ fun ToDoNCNavHost(container: AppContainer, widgetTarget: WidgetTarget? = null) {
                 SettingsScreen(
                     settings = container.settingsStore.settings.collectAsState().value,
                     syncStatus = container.syncStatusStore.status.collectAsState().value,
+                    localMode = credentials?.isLocal == true,
                     onBack = { navController.popBackStack() },
                     onSync = settingsViewModel::sync,
                     onThemeChange = container.settingsStore::setThemeMode,
@@ -199,13 +209,24 @@ fun ToDoNCNavHost(container: AppContainer, widgetTarget: WidgetTarget? = null) {
                     onLanguageChange = container.settingsStore::setLanguage,
                     onTrashRetentionChange = { days ->
                         container.settingsStore.setTrashRetentionDays(days)
-                        settingsScope.launch { container.trashRepository.purgeExpired(days) }
+                        settingsScope.launch {
+                            container.trashRepository.purgeExpired(
+                                days,
+                                container.effectiveTrashShowAllProfiles.first(),
+                            )
+                        }
                     },
+                    onTrashShowAllProfilesChange = container.settingsStore::setTrashShowAllProfiles,
                 )
             }
             composable(TRASH) {
                 val trashViewModel: TrashViewModel = viewModel(
-                    factory = TrashViewModelFactory(container.trashRepository, container.settingsStore),
+                    factory = TrashViewModelFactory(
+                        container.trashRepository,
+                        container.settingsStore,
+                        container.trashShowAllProfilesOverride,
+                        container.effectiveTrashShowAllProfiles,
+                    ),
                 )
                 TrashScreen(
                     state = trashViewModel.state.collectAsState().value,
@@ -213,10 +234,13 @@ fun ToDoNCNavHost(container: AppContainer, widgetTarget: WidgetTarget? = null) {
                     events = trashViewModel.events.collectAsState().value,
                     onEventsShown = trashViewModel::clearEvents,
                     onBack = { navController.popBackStack() },
-                    onRestore = trashViewModel::restore,
-                    onDeletePermanently = trashViewModel::deletePermanently,
-                    onRestoreGroup = trashViewModel::restoreGroup,
-                    onDeleteGroupPermanently = trashViewModel::deleteGroupPermanently,
+                    onRestore = {},
+                    onDeletePermanently = {},
+                    onRestoreFromProfile = trashViewModel::restore,
+                    onDeleteFromProfile = trashViewModel::deletePermanently,
+                    onRestoreGroupFromProfile = trashViewModel::restoreGroup,
+                    onDeleteGroupFromProfile = trashViewModel::deleteGroupPermanently,
+                    onShowAllProfilesChange = trashViewModel::setSessionShowAllProfiles,
                 )
             }
             composable(TASK_LIST, arguments = listOf(navArgument("listId") { type = NavType.StringType })) { entry ->
@@ -224,7 +248,7 @@ fun ToDoNCNavHost(container: AppContainer, widgetTarget: WidgetTarget? = null) {
                 val viewModel: TaskListViewModel = viewModel(
                     factory = TaskListViewModelFactory(
                         container.taskRepository, listId, TaskViewFilter.LIST, container.myDayRepository,
-                        container.sharingRepository, container.listRepository,
+                        container.sharingRepository, container.listRepository, credentials?.loginName,
                     ),
                 )
                 val routeState = viewModel.state.collectAsState().value
@@ -232,6 +256,7 @@ fun ToDoNCNavHost(container: AppContainer, widgetTarget: WidgetTarget? = null) {
                 val context = LocalContext.current
                 TaskListScreen(
                     state = routeState,
+                    localMode = credentials?.isLocal == true,
                     onBack = { navController.popBackStack() },
                     onCreateTask = { targetListId -> navController.navigate("task-detail/$targetListId") },
                     onQuickAddTask = viewModel::addQuickTask,
@@ -263,7 +288,10 @@ fun ToDoNCNavHost(container: AppContainer, widgetTarget: WidgetTarget? = null) {
                         }
                     },
                     onPrintList = { ListPrinter.print(context, routeState.list, routeState.activeTasks + routeState.completedTasks) },
-                    onSync = { SyncScheduler.enqueueOneTime(context) },
+                    onSync = { if (credentials?.isLocal != true) SyncScheduler.enqueueOneTime(context) },
+                    transferTargets = accounts.filterNot { it.credentials.isLocal },
+                    onTransferList = container.listTransferService::transfer,
+                    onTransferComplete = { deleteSource -> if (deleteSource) navController.popBackStack() },
                 )
             }
             composable(SMART_VIEW, arguments = listOf(navArgument("filter") { type = NavType.StringType })) { entry ->
@@ -271,13 +299,14 @@ fun ToDoNCNavHost(container: AppContainer, widgetTarget: WidgetTarget? = null) {
                 val viewModel: TaskListViewModel = viewModel(
                     factory = TaskListViewModelFactory(
                         container.taskRepository, null, filter, container.myDayRepository,
-                        container.sharingRepository, container.listRepository,
+                        container.sharingRepository, container.listRepository, credentials?.loginName,
                     ),
                 )
                 val routeState = viewModel.state.collectAsState().value
                 val context = LocalContext.current
                 TaskListScreen(
                     state = routeState,
+                    localMode = credentials?.isLocal == true,
                     onBack = { navController.popBackStack() },
                     onCreateTask = { targetListId -> navController.navigate("task-detail/$targetListId") },
                     onQuickAddTask = viewModel::addQuickTask,
@@ -299,7 +328,7 @@ fun ToDoNCNavHost(container: AppContainer, widgetTarget: WidgetTarget? = null) {
                     onLeaveList = {},
                     onSetColor = {},
                     onDeleteList = {},
-                    onSync = { SyncScheduler.enqueueOneTime(context) },
+                    onSync = { if (credentials?.isLocal != true) SyncScheduler.enqueueOneTime(context) },
                 )
             }
             composable(
@@ -340,11 +369,16 @@ fun ToDoNCNavHost(container: AppContainer, widgetTarget: WidgetTarget? = null) {
                     onOpenAttachment = viewModel::openAttachment,
                     onClearOpenedAttachment = viewModel::clearOpenedAttachment,
                     onAttachmentOpenFailure = viewModel::reportAttachmentOpenFailure,
+                    localMode = credentials?.isLocal == true,
                 )
             }
         }
     }
 }
+
+private fun accountDisplayName(credentials: de.todonc.data.security.AccountCredentials?): String =
+    if (credentials?.isLocal == true) credentials.displayName ?: "Lokales Profil"
+    else credentials?.displayName?.takeIf(String::isNotBlank) ?: credentials?.loginName.orEmpty()
 
 private class SearchViewModelFactory(private val taskDao: de.todonc.data.local.dao.TaskDao) : androidx.lifecycle.ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")

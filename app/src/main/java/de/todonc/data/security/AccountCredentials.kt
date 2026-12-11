@@ -11,17 +11,30 @@ data class AccountCredentials(
     val loginName: String,
     val appPassword: String,
     val displayName: String? = null,
+    val kind: AccountKind = AccountKind.NEXTCLOUD,
 ) {
+    val isLocal: Boolean get() = kind == AccountKind.LOCAL
+
     /** Stable account identity; deliberately excludes credentials and display name. */
     val accountId: String
         get() {
+            if (isLocal) return LOCAL_ACCOUNT_ID
             val normalized = "${normalizeServerUrl(serverUrl)}\n${loginName.trim().lowercase(Locale.ROOT)}"
             return MessageDigest.getInstance("SHA-256")
                 .digest(normalized.toByteArray(Charsets.UTF_8))
                 .take(8)
                 .joinToString("") { byte -> "%02x".format(byte) }
         }
+
+    companion object {
+        const val LOCAL_ACCOUNT_ID = "local-profile"
+        val Local: AccountCredentials
+            get() = AccountCredentials("", "Lokal", "", "Lokales Profil", AccountKind.LOCAL)
+    }
 }
+
+@Serializable
+enum class AccountKind { NEXTCLOUD, LOCAL }
 
 private fun normalizeServerUrl(value: String): String {
     val trimmed = value.trim().trimEnd('/')
@@ -72,7 +85,7 @@ class InMemoryCredentialStore : CredentialStore {
             accounts = if (exists) vault.accounts.map { if (it.id == id) StoredAccount(id, credentials) else it }
             else vault.accounts + StoredAccount(id, credentials),
             activeId = id,
-            legacyId = vault.legacyId ?: id,
+            legacyId = vault.legacyId ?: id.takeUnless { credentials.isLocal },
         )
     }
 

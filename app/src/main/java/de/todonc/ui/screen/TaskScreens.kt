@@ -328,6 +328,7 @@ fun TaskDetailScreen(
     onOpenAttachment: (Attachment) -> Unit = {},
     onClearOpenedAttachment: () -> Unit = {},
     onAttachmentOpenFailure: () -> Unit = {},
+    localMode: Boolean = false,
 ) {
     val task = state.task
     val isNew = state.original == null
@@ -563,7 +564,7 @@ fun TaskDetailScreen(
                     enabled = canWrite,
                 )
             }
-            item {
+            if (!localMode) item {
                 DetailActionRow(Icons.Default.Person, "Zuweisen an", "task-assign", enabled = canWrite) { showAssigneePicker = true }
                 if (showAssigneePicker) {
                     androidx.compose.material3.OutlinedTextField(

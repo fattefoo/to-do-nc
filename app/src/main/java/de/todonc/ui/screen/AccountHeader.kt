@@ -1,12 +1,9 @@
 package de.todonc.ui.screen
 
 import de.todonc.ui.t
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -28,7 +26,6 @@ import androidx.compose.material.icons.filled.ManageAccounts
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -41,9 +38,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -93,66 +92,66 @@ fun AccountHeader(
     onToggleAccountMenu: () -> Unit,
     onCloseAccountMenu: () -> Unit,
     onOpenSearch: () -> Unit,
+    onBoundsChanged: (androidx.compose.ui.geometry.Rect) -> Unit = {},
 ) {
     val badgeSize by animateDpAsState(if (expanded) 64.dp else 44.dp, tween(250), label = "account badge size")
     val arrowRotation by animateFloatAsState(if (expanded) 180f else 0f, tween(250), label = "account menu arrow")
 
-    Surface(color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface) {
-        Column(
-            Modifier.fillMaxWidth().statusBarsPadding()
-                .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Row(
-                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                        .clickable(onClick = onToggleAccountMenu)
-                        .testTag("account-header-toggle")
-                        .padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    AccountBadge(name, size = badgeSize)
-                    Spacer(Modifier.size(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+    Box(
+        Modifier.testTag("account-header")
+            .onGloballyPositioned { onBoundsChanged(it.boundsInWindow()) },
+    ) {
+        Surface(color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface) {
+            Column(
+                Modifier.fillMaxWidth().statusBarsPadding()
+                    .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                            .clickable(onClick = onToggleAccountMenu)
+                            .testTag("account-header-toggle")
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
+                            AccountBadge(name, size = badgeSize)
+                        }
+                        Spacer(Modifier.size(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    name,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Icon(
+                                    Icons.Default.KeyboardArrowDown,
+                                    contentDescription = if (expanded) t("Kontomenü schließen") else t("Kontomenü öffnen"),
+                                    modifier = Modifier.size(24.dp).rotate(arrowRotation),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                             Text(
-                                name,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
+                                url,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            Icon(
-                                Icons.Default.KeyboardArrowDown,
-                                contentDescription = if (expanded) t("Kontomenü schließen") else t("Kontomenü öffnen"),
-                                modifier = Modifier.size(24.dp).rotate(arrowRotation),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
                         }
-                        Text(
-                            url,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
                     }
-                }
-                AnimatedVisibility(
-                    visible = expanded,
-                    enter = fadeIn(tween(200)),
-                    exit = fadeOut(tween(150)),
-                ) {
-                    IconButton(onClick = onCloseAccountMenu) {
-                        Icon(Icons.Default.Close, contentDescription = t("Kontomenü schließen"))
-                    }
-                }
-                AnimatedVisibility(
-                    visible = !expanded,
-                    enter = fadeIn(tween(150)),
-                    exit = fadeOut(tween(150)),
-                ) {
-                    IconButton(onClick = onOpenSearch) {
-                        Icon(Icons.Default.Search, contentDescription = t("Suche öffnen"))
+                    IconButton(
+                        onClick = if (expanded) onCloseAccountMenu else onOpenSearch,
+                        modifier = Modifier.size(48.dp).testTag(if (expanded) "account-menu-close" else "account-search"),
+                    ) {
+                        if (expanded) {
+                            Icon(Icons.Default.Close, contentDescription = t("Kontomenü schließen"))
+                        } else {
+                            Icon(Icons.Default.Search, contentDescription = t("Suche öffnen"))
+                        }
                     }
                 }
             }
@@ -173,10 +172,11 @@ fun AccountMenu(
         contentColor = MaterialTheme.colorScheme.onSurface,
         tonalElevation = 2.dp,
     ) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-            HorizontalDivider(Modifier.padding(bottom = 12.dp))
-            AccountMenuItem("Konto hinzufügen", Icons.Default.PersonAdd, onAddAccount)
-            AccountMenuItem("Konten verwalten", Icons.Default.ManageAccounts, onManageAccounts)
+        Column(
+            Modifier.fillMaxSize().testTag("account-menu-options"),
+        ) {
+            AccountMenuItem("Konto hinzufügen", Icons.Default.PersonAdd, onAddAccount, "account-menu-add")
+            AccountMenuItem("Konten verwalten", Icons.Default.ManageAccounts, onManageAccounts, "account-menu-manage")
             AccountMenuItem("Einstellungen", Icons.Default.Settings, onOpenSettings, "account-menu-settings")
         }
     }
@@ -190,13 +190,13 @@ private fun AccountMenuItem(
     testTag: String? = null,
 ) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 14.dp)
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onClick)
+            .padding(horizontal = 16.dp)
             .then(if (testTag == null) Modifier else Modifier.testTag(testTag)),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Icon(icon, contentDescription = null)
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
         Text(label, style = MaterialTheme.typography.bodyLarge)
     }
 }

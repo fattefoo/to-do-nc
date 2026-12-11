@@ -61,19 +61,93 @@ Example merge commit:
 Merge PR #123: Add task reminders and preserve completed tasks [FEAT-123] [BUG-456]
 ```
 
+## Issue hierarchy
+
+Every user story is a GitHub issue labelled `user-story` with a stable `US-...` ID. Every
+implementation task is a separate GitHub issue labelled `task`, linked as a GitHub
+**sub-issue** of its user story. Bug reports are GitHub issues labelled `bug`; when a bug
+belongs to a story, link it as a sub-issue too.
+
+- The **sub-issue sidebar is the authoritative task tracker**. Do not use markdown
+  checkboxes in the story body as the task tracker; the story body keeps the description,
+  acceptance criteria, decisions and links.
+- Create the story issue first, then create each task issue, then add it with the GitHub
+  sub-issues API. Verify the result with `sub_issues_summary` before starting work.
+- A task issue must name its parent story in the body and carry its own stable ID
+  (`TASK-...`, `BUG-...`, or a GitHub issue number).
+- PR bodies and merge commits reference the story and task issue numbers/IDs.
+- When a story is complete, all required sub-issues must be closed or explicitly waived;
+  close the story only after its acceptance criteria are verified.
+
+## Issue status workflow
+
+Every user story, task and bug uses the repository planning status in addition to its
+labels. **Active work is the `In progress` status** (the GitHub status category is
+`Started`; the UI may display it as active). The status must be changed *before* the first
+code, test or configuration edit for that issue.
+
+| Status | Meaning |
+| --- | --- |
+| `Backlog` | Created and not yet started. No code changes yet. |
+| `In progress` | **Active.** Set this on the story and every task/bug involved before starting work. |
+| `In review` | Code is committed/checked in on the feature or bug branch, or the story is waiting for its `dev` merge. |
+| `Done` | Task/bug: code is checked in. Story: the successful test run passed and the branch was merged to `dev`. |
+
+Rules:
+
+1. **Do not start code before the issue is `In progress`.** Set the story and each task/bug
+   to `In progress` first, then implement. A story in `Backlog` must not have code changes.
+2. Commit/check in the task or bug work on its feature/bug branch, then set that task/bug
+   to `In review`; once the code is checked in, close it as `Done` (its acceptance detail
+   remains in the story).
+3. A user story stays open and `In review` until the **complete successful test/build run**
+   and the merge to `dev`. Only then set it to `Done` and close it. Never close a story just
+   because its code exists.
+4. A story with unfinished sub-issues stays open. Device- or real-target-dependent
+   sub-issues remain open until that verification actually ran.
+5. Keep status transitions auditable in the issue; put the test/commit/PR evidence in a
+   comment when moving to `In review` or `Done`.
+
+The repository planning statuses are Backlog, Todo, In progress, In review, Done,
+Not planned and Duplicate. Use the GraphQL `setIssueStatus` mutation with the issue node ID
+and status node ID; query `repository.planningStatuses` for the current IDs:
+
+```bash
+gh api graphql -f query='query { repository(owner:"OWNER", name:"REPO") {
+  planningStatuses(first: 20) { nodes { id name category { name } } }
+} }'
+
+gh api graphql -f query='mutation {
+  setIssueStatus(input:{issueId:"ISSUE_NODE_ID", statusId:"STATUS_NODE_ID"}) {
+    issue { number status { name category { name } } }
+  }
+}'
+```
+
+Use the status names as the single source of truth; labels such as `user-story`, `task` and
+`bug` describe the issue type, not its workflow state.
+
+Example linking an existing task issue to story issue `#5`:
+
+```bash
+TASK_ID=$(gh api repos/OWNER/REPO/issues/6 --jq .id)
+gh api --method POST repos/OWNER/REPO/issues/5/sub_issues -F sub_issue_id="$TASK_ID"
+gh api repos/OWNER/REPO/issues/5 --jq .sub_issues_summary
+```
+
 ## Bundled work and counters
 
-Group related feature and bug work into one feature/bug branch and build/test once for the bundle, not after each individual item. Increment `featureCount` for a feature bundle and `bugCount` for a bug bundle in `gradle/version.properties` on that feature/bug branch. When the bundle is merged, update the corresponding counts on `dev` so its counters reflect the integrated work. `featureCount` is 0–9 and `bugCount` is 0–99; the combined counter resets only as part of an explicitly coordinated version update.
+Group related feature and bug work into one feature/bug branch and build/test once for the bundle, not after each individual item. Increment `featureCount` for each feature bundle and increment `bugCount` immediately when each bug issue is taken into work in `gradle/version.properties` on that active feature/bug branch; do not defer bug increments until merge. When the bundle is merged, update the corresponding counts on `dev` so its counters reflect the integrated work. `featureCount` is 0–9 and `bugCount` is 0–99; the combined counter resets only as part of an explicitly coordinated version update.
 
 ## Version scheme
 
-`gradle/version.properties` stores the numeric `MAJOR.MINOR.PATCH` base version, the `releaseVersion` override, and the feature/bug counters. The current dev/feature line is **`1.4.2+dev+206`**, and the corresponding `main` release is **`1.5.6`**. On `main`, the app uses `releaseVersion` with no development suffix. On every other branch, it uses `baseVersion` and the counters:
+`gradle/version.properties` stores the numeric `MAJOR.MINOR.PATCH` base version, the `releaseVersion` override, and the feature/bug counters. The current dev/feature line is **`1.6.11+dev+311`**, and the released `main` line is **`1.6.11`**. On `main`, the app uses `releaseVersion` with no development suffix. On every other branch, it uses `baseVersion` and the counters:
 
 ```text
 MAJOR.MINOR.PATCH+dev+XYZ
 ```
 
-`XYZ` is `featureCount * 100 + bugCount`, padded to three digits. For example, two features and six bugs produces `1.4.2+dev+206`. Post-1.4.2 commits are integrated through `dev` and merged to `main` as the 1.5.6 release.
+`XYZ` is `featureCount * 100 + bugCount`, padded to three digits. For example, after the 1.5.6 release, the local-mode development line uses base `1.5.6` with three features and seven bugs, producing `1.5.6+dev+307`. This is a development version, not a new release; the released `main` line remains `1.5.6`.
 
 The Android `versionCode` uses the selected version's components: `major * 1_000_000 + minor * 10_000 + patch * 100 + devCode`, where `devCode` is zero on `main` and the combined counter elsewhere. Use `:app:printVersion` to verify the calculated name and code.
 

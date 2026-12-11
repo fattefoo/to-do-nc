@@ -45,6 +45,7 @@ class SyncEngine(
         val home = discovery.calendarHome(principal)
         val lists = discovery.listCalendars(home)
         store.upsertLists(lists)
+        reconcileMissingLists(lists, Instant.now())
         var pulled = 0
         var failures = 0
         for (discovered in lists) {
@@ -84,6 +85,17 @@ class SyncEngine(
             }
         }
         return SyncSummary(lists.size, pulled, failures = failures)
+    }
+
+    private suspend fun reconcileMissingLists(discovered: List<TaskList>, now: Instant) {
+        val discoveredIds = discovered.mapTo(mutableSetOf(), TaskList::listId)
+        store.getListsIncludingTrash().forEach { list ->
+            if (list.deletedAt == null && list.listId !in discoveredIds &&
+                !list.readOnly && !list.href.startsWith("pending://")
+            ) {
+                store.markListDeleted(list.listId, now)
+            }
+        }
     }
 
     suspend fun push(): SyncSummary {

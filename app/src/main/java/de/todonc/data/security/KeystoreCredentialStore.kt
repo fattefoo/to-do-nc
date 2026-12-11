@@ -24,7 +24,7 @@ class KeystoreCredentialStore(context: Context) : CredentialStore {
             accounts = if (existing) current.accounts.map { if (it.id == id) StoredAccount(id, credentials) else it }
             else current.accounts + StoredAccount(id, credentials),
             activeId = id,
-            legacyId = current.legacyId ?: id,
+            legacyId = current.legacyId ?: id.takeUnless { credentials.isLocal },
         )
         writeVault(updated)
     }
