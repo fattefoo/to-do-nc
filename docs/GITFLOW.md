@@ -141,7 +141,7 @@ Group related feature and bug work into one feature/bug branch and build/test on
 
 ## Version scheme
 
-`gradle/version.properties` stores the numeric `MAJOR.MINOR.PATCH` base version, the `releaseVersion` override, and the feature/bug counters. The current dev/feature line is **`1.5.6+dev+309`**, and the released `main` line is **`1.5.6`**. On `main`, the app uses `releaseVersion` with no development suffix. On every other branch, it uses `baseVersion` and the counters:
+`gradle/version.properties` stores the numeric `MAJOR.MINOR.PATCH` base version, the `releaseVersion` override, and the feature/bug counters. The current dev/feature line is **`1.5.6+dev+310`**, and the released `main` line is **`1.5.6`**. On `main`, the app uses `releaseVersion` with no development suffix. On every other branch, it uses `baseVersion` and the counters:
 
 ```text
 MAJOR.MINOR.PATCH+dev+XYZ
