@@ -50,6 +50,15 @@ class SettingsStoreTest {
     }
 
     @Test
+    fun allProfilesTrashSettingDefaultsOffAndPersists() {
+        val store = SettingsStore(context)
+        assertEquals(false, store.settings.value.trashShowAllProfiles)
+        store.setTrashShowAllProfiles(true)
+
+        assertEquals(true, SettingsStore(context).settings.value.trashShowAllProfiles)
+    }
+
+    @Test
     fun languageChangeIsPersisted() {
         val store = SettingsStore(context)
         store.setLanguage(AppLanguage.PORTUGUESE)

@@ -49,6 +49,7 @@ import de.todonc.ui.screen.TrashViewModel
 import de.todonc.ui.screen.TrashViewModelFactory
 import de.todonc.ui.screen.TaskViewFilter
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 
 private const val LOGIN = "login"
 private const val MAIN = "main"
@@ -207,13 +208,24 @@ fun ToDoNCNavHost(container: AppContainer, widgetTarget: WidgetTarget? = null) {
                     onLanguageChange = container.settingsStore::setLanguage,
                     onTrashRetentionChange = { days ->
                         container.settingsStore.setTrashRetentionDays(days)
-                        settingsScope.launch { container.trashRepository.purgeExpired(days) }
+                        settingsScope.launch {
+                            container.trashRepository.purgeExpired(
+                                days,
+                                container.effectiveTrashShowAllProfiles.first(),
+                            )
+                        }
                     },
+                    onTrashShowAllProfilesChange = container.settingsStore::setTrashShowAllProfiles,
                 )
             }
             composable(TRASH) {
                 val trashViewModel: TrashViewModel = viewModel(
-                    factory = TrashViewModelFactory(container.trashRepository, container.settingsStore),
+                    factory = TrashViewModelFactory(
+                        container.trashRepository,
+                        container.settingsStore,
+                        container.trashShowAllProfilesOverride,
+                        container.effectiveTrashShowAllProfiles,
+                    ),
                 )
                 TrashScreen(
                     state = trashViewModel.state.collectAsState().value,
@@ -221,10 +233,13 @@ fun ToDoNCNavHost(container: AppContainer, widgetTarget: WidgetTarget? = null) {
                     events = trashViewModel.events.collectAsState().value,
                     onEventsShown = trashViewModel::clearEvents,
                     onBack = { navController.popBackStack() },
-                    onRestore = trashViewModel::restore,
-                    onDeletePermanently = trashViewModel::deletePermanently,
-                    onRestoreGroup = trashViewModel::restoreGroup,
-                    onDeleteGroupPermanently = trashViewModel::deleteGroupPermanently,
+                    onRestore = {},
+                    onDeletePermanently = {},
+                    onRestoreFromProfile = trashViewModel::restore,
+                    onDeleteFromProfile = trashViewModel::deletePermanently,
+                    onRestoreGroupFromProfile = trashViewModel::restoreGroup,
+                    onDeleteGroupFromProfile = trashViewModel::deleteGroupPermanently,
+                    onShowAllProfilesChange = trashViewModel::setSessionShowAllProfiles,
                 )
             }
             composable(TASK_LIST, arguments = listOf(navArgument("listId") { type = NavType.StringType })) { entry ->

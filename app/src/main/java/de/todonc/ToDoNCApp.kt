@@ -13,6 +13,9 @@ import de.todonc.data.repo.TaskRepository
 import de.todonc.data.repo.TrashRepository
 import de.todonc.data.repo.ListRepository
 import de.todonc.data.repo.LocalCalendarApi
+import de.todonc.data.repo.AccountScopedListCalendarApi
+import de.todonc.data.repo.ProfileAwareTrashRepository
+import de.todonc.data.repo.ProfileTrashSource
 import de.todonc.data.share.PrincipalSearchApi
 import de.todonc.data.share.SharingCalendarApi
 import de.todonc.data.share.SharingRepository
@@ -40,6 +43,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import okhttp3.OkHttpClient
 import org.conscrypt.Conscrypt
 import java.security.KeyStore
@@ -95,7 +100,10 @@ class ToDoNCApp : Application() {
     private fun onActiveAccountReady() {
         applicationScope.launch { WidgetUpdater.update(this@ToDoNCApp) }
         applicationScope.launch {
-            container.trashRepository.purgeExpired(container.settingsStore.settings.value.trashRetentionDays)
+            container.trashRepository.purgeExpired(
+                container.settingsStore.settings.value.trashRetentionDays,
+                container.settingsStore.settings.value.trashShowAllProfiles,
+            )
         }
         if (container.credentialStore.load() != null) {
             if (container.credentialStore.load()?.isLocal == true) SyncScheduler.cancelAll(this)
@@ -138,6 +146,7 @@ class AppContainer(
     private val onAccountChanged: () -> Unit = {},
 ) {
     private val containerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    val trashShowAllProfilesOverride = MutableStateFlow<Boolean?>(null)
     val applicationContext: Context = context.applicationContext
     private val accountIdAtCreation = credentialStore.activeAccountId()
     private val removedDatabaseNames = mutableSetOf<String>()
@@ -196,7 +205,17 @@ class AppContainer(
         { sessionManager.sync() },
         reminderScheduler,
     )
-    val trashRepository = TrashRepository(database.taskDao(), database.taskListDao(), taskRepository, listRepository)
+    private val activeTrashRepository = TrashRepository(
+        database.taskDao(), database.taskListDao(), taskRepository, listRepository,
+        profileId = credentialStore.activeAccountId() ?: "active-profile",
+        profileName = profileDisplayName(credentialStore.load()),
+    )
+    private val inactiveTrashDatabases = mutableListOf<ToDoNCDatabase>()
+    val trashRepository: ProfileAwareTrashRepository = createProfileAwareTrashRepository()
+    val effectiveTrashShowAllProfiles: Flow<Boolean> = combine(
+        settingsStore.settings,
+        trashShowAllProfilesOverride,
+    ) { settings, override -> override ?: settings.trashShowAllProfiles }
     val sharingRepository = SharingRepository(
         database.taskListDao(), database.shareDao(), sessionManager, sessionManager,
         sync = { sessionManager.sync() },
@@ -223,7 +242,42 @@ class AppContainer(
         isClosed = true
         containerScope.cancel()
         database.close()
+        inactiveTrashDatabases.forEach(ToDoNCDatabase::close)
+        inactiveTrashDatabases.clear()
     }
+
+    private fun createProfileAwareTrashRepository(): ProfileAwareTrashRepository {
+        val activeId = credentialStore.activeAccountId() ?: "active-profile"
+        val sources = mutableListOf(
+            ProfileTrashSource(activeId, activeTrashRepositoryProfileName(), activeTrashRepository),
+        )
+        val resolver = AccountDatabaseResolver(applicationContext, credentialStore)
+        credentialStore.loadAll().filterNot { it.id == credentialStore.activeAccountId() }.forEach { account ->
+            val profileDatabase = resolver.open(account)
+            inactiveTrashDatabases += profileDatabase
+            val profileStore = RoomSyncStore(
+                profileDatabase.taskListDao(), profileDatabase.taskDao(), profileDatabase.pendingOpDao(),
+            )
+            val profileTaskRepository = TaskRepository(
+                profileDatabase.taskListDao(), profileDatabase.taskDao(), profileStore, reminderScheduler,
+            )
+            val profileCalendarApi = if (account.credentials.isLocal) {
+                LocalCalendarApi(profileStore)
+            } else {
+                AccountScopedListCalendarApi(httpClient, account.credentials)
+            }
+            val profileListRepository = ListRepository(profileStore, profileCalendarApi, reminderScheduler = reminderScheduler)
+            val profileTrashRepository = TrashRepository(
+                profileDatabase.taskDao(), profileDatabase.taskListDao(), profileTaskRepository, profileListRepository,
+                profileId = account.id,
+                profileName = profileDisplayName(account.credentials),
+            )
+            sources += ProfileTrashSource(account.id, profileDisplayName(account.credentials), profileTrashRepository)
+        }
+        return ProfileAwareTrashRepository(activeId, sources)
+    }
+
+    private fun activeTrashRepositoryProfileName(): String = profileDisplayName(credentialStore.load())
 
     internal fun consumeRemovedDatabaseNames(): Set<String> = removedDatabaseNames.toSet().also { removedDatabaseNames.clear() }
 
@@ -237,6 +291,14 @@ class AppContainer(
         withContext(Dispatchers.IO) { database.clearAllTables() }
     }
 }
+
+private fun profileDisplayName(credentials: AccountCredentials?): String =
+    credentials?.displayName?.takeIf(String::isNotBlank)
+        ?: when {
+            credentials == null -> "Aktives Profil"
+            credentials.isLocal -> "Lokal"
+            else -> credentials.loginName
+        }
 
 class SessionManager(
     private val credentialStore: CredentialStore,

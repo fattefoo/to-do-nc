@@ -15,6 +15,7 @@ data class AppSettings(
     val language: AppLanguage = AppLanguage.SYSTEM,
     val tabletScope: String = "filter:MY_DAY",
     val trashRetentionDays: Int = 30,
+    val trashShowAllProfiles: Boolean = false,
 )
 
 class SettingsStore(context: Context) {
@@ -34,6 +35,10 @@ class SettingsStore(context: Context) {
         mutableSettings.value.copy(trashRetentionDays = days.coerceIn(1, 30)),
     )
 
+    fun setTrashShowAllProfiles(enabled: Boolean) = update(
+        mutableSettings.value.copy(trashShowAllProfiles = enabled),
+    )
+
     private fun update(settings: AppSettings) {
         preferences.edit()
             .putString(KEY_THEME_MODE, settings.themeMode.name)
@@ -41,6 +46,7 @@ class SettingsStore(context: Context) {
             .putString(KEY_LANGUAGE, settings.language.name)
             .putString(KEY_TABLET_SCOPE, settings.tabletScope)
             .putInt(KEY_TRASH_RETENTION_DAYS, settings.trashRetentionDays)
+            .putBoolean(KEY_TRASH_SHOW_ALL_PROFILES, settings.trashShowAllProfiles)
             .apply()
         mutableSettings.value = settings
     }
@@ -55,6 +61,7 @@ class SettingsStore(context: Context) {
             ?: AppLanguage.SYSTEM,
         tabletScope = preferences.getString(KEY_TABLET_SCOPE, null) ?: "filter:MY_DAY",
         trashRetentionDays = preferences.getInt(KEY_TRASH_RETENTION_DAYS, 30).coerceIn(1, 30),
+        trashShowAllProfiles = preferences.getBoolean(KEY_TRASH_SHOW_ALL_PROFILES, false),
     )
 
     private companion object {
@@ -64,5 +71,6 @@ class SettingsStore(context: Context) {
         const val KEY_LANGUAGE = "language"
         const val KEY_TABLET_SCOPE = "tablet_scope"
         const val KEY_TRASH_RETENTION_DAYS = "trash_retention_days"
+        const val KEY_TRASH_SHOW_ALL_PROFILES = "trash_show_all_profiles"
     }
 }

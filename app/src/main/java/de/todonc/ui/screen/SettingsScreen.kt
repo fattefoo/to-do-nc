@@ -64,6 +64,7 @@ fun SettingsScreen(
     onDynamicColorChange: (Boolean) -> Unit,
     onLanguageChange: (AppLanguage) -> Unit = {},
     onTrashRetentionChange: (Int) -> Unit = {},
+    onTrashShowAllProfilesChange: (Boolean) -> Unit = {},
     localMode: Boolean = false,
 ) {
     val context = LocalContext.current
@@ -134,6 +135,14 @@ fun SettingsScreen(
 
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
             Text("Papierkorb", style = MaterialTheme.typography.titleLarge)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Alle Profile anzeigen", Modifier.weight(1f))
+                Switch(
+                    checked = settings.trashShowAllProfiles,
+                    onCheckedChange = onTrashShowAllProfilesChange,
+                    modifier = Modifier.testTag("settings-trash-show-all"),
+                )
+            }
             Text(
                 "Aufbewahrung gelöschter Aufgaben",
                 style = MaterialTheme.typography.bodyLarge,

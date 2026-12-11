@@ -14,6 +14,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.flow.first
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -33,6 +34,27 @@ class AppContainerTest {
             assertEquals(emptyList<Any>(), container.database.taskListDao().getAll())
         } finally {
             container.close()
+        }
+    }
+
+    @Test
+    fun trashSessionOverrideIsNotPersistedAcrossContainers() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val first = AppContainer(context, "trash-override-test.db", InMemoryCredentialStore())
+        first.trashShowAllProfilesOverride.value = true
+        first.settingsStore.setTrashShowAllProfiles(false)
+        assertEquals(true, first.effectiveTrashShowAllProfiles.first())
+        first.settingsStore.setTrashShowAllProfiles(true)
+        assertEquals(true, first.effectiveTrashShowAllProfiles.first())
+        first.close()
+
+        val restarted = AppContainer(context, "trash-override-test.db", InMemoryCredentialStore())
+        try {
+            assertNull(restarted.trashShowAllProfilesOverride.value)
+            assertEquals(true, restarted.effectiveTrashShowAllProfiles.first())
+        } finally {
+            restarted.settingsStore.setTrashShowAllProfiles(false)
+            restarted.close()
         }
     }
 
