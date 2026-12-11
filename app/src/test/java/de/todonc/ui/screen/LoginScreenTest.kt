@@ -84,6 +84,7 @@ class LoginScreenTest {
             AddAccountScreen(
                 state = LoginUiState(),
                 language = AppLanguage.SYSTEM,
+                hasLocalProfile = false,
                 onLanguageChange = {},
                 onLocalProfileSelected = {},
                 onConnect = {},

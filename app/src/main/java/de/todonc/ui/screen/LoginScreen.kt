@@ -304,6 +304,7 @@ fun LoginScreen(
 fun AddAccountScreen(
     state: LoginUiState,
     language: AppLanguage,
+    hasLocalProfile: Boolean,
     onLanguageChange: (AppLanguage) -> Unit,
     onLocalProfileSelected: () -> Unit,
     onConnect: (String) -> Unit,
@@ -327,13 +328,15 @@ fun AddAccountScreen(
         ) {
             Text("Konto hinzufügen", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(24.dp))
-            Button(
-                onClick = onLocalProfileSelected,
-                modifier = Modifier.fillMaxWidth().testTag("add-account-local"),
-            ) {
-                Text("Lokales Profil")
+            if (!hasLocalProfile) {
+                Button(
+                    onClick = onLocalProfileSelected,
+                    modifier = Modifier.fillMaxWidth().testTag("add-account-local"),
+                ) {
+                    Text("Lokales Profil")
+                }
+                Spacer(Modifier.height(8.dp))
             }
-            Spacer(Modifier.height(8.dp))
             OutlinedButton(
                 onClick = { showNextcloudLogin = true },
                 modifier = Modifier.fillMaxWidth().testTag("add-account-nextcloud"),

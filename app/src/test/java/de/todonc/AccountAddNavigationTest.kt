@@ -54,7 +54,7 @@ class AccountAddNavigationTest {
 
         composeRule.onNodeWithContentDescription("Kontomenü öffnen").performClick()
         composeRule.onNodeWithText("Konto hinzufügen").performClick()
-        composeRule.onNodeWithText("Lokales Profil").assertIsDisplayed()
+        composeRule.onNodeWithTag("add-account-local").assertDoesNotExist()
         composeRule.onNodeWithText("Nextcloud-Profil").assertIsDisplayed()
         composeRule.onNodeWithTag("local-mode-skip").assertDoesNotExist()
 
@@ -67,18 +67,18 @@ class AccountAddNavigationTest {
     }
 
     @Test
-    fun selectingLocalProfileFromAddAccountDoesNotCreateADuplicate() {
+    fun existingLocalProfileHidesLocalCreationActionAndOffersOnlyNextcloud() {
         container.sessionManager.createOrActivateLocalProfile()
         showApp()
 
         composeRule.onNodeWithContentDescription("Kontomenü öffnen").performClick()
         composeRule.onNodeWithText("Konto hinzufügen").performClick()
-        composeRule.onNodeWithTag("add-account-local").performClick()
-        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("add-account-local").assertDoesNotExist()
+        composeRule.onNodeWithTag("add-account-nextcloud").assertIsDisplayed()
+        composeRule.onNodeWithTag("add-account-cancel").assertIsDisplayed()
 
         assertEquals(1, container.sessionManager.accounts.value.size)
         assertEquals(AccountCredentials.LOCAL_ACCOUNT_ID, container.sessionManager.credentials.value?.accountId)
-        composeRule.onNodeWithText("Lokales Profil").assertIsDisplayed()
     }
 
     @Test

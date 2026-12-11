@@ -135,6 +135,7 @@ fun ToDoNCNavHost(container: AppContainer, widgetTarget: WidgetTarget? = null) {
                 AddAccountScreen(
                     state = loginViewModel.state.collectAsState().value,
                     language = settings.language,
+                    hasLocalProfile = accounts.any { it.credentials.isLocal },
                     onLanguageChange = container.settingsStore::setLanguage,
                     onLocalProfileSelected = {
                         container.sessionManager.createOrActivateLocalProfile()
