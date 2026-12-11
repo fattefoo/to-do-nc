@@ -52,12 +52,15 @@ import kotlinx.coroutines.withContext
 class ToDoNCApp : Application() {
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var isReloadingAccount = false
+    private val mutableContainerGeneration = MutableStateFlow(0L)
+    val containerGeneration: StateFlow<Long> = mutableContainerGeneration.asStateFlow()
     lateinit var container: AppContainer
         private set
 
     override fun onCreate() {
         super.onCreate()
         container = createContainer()
+        mutableContainerGeneration.value++
         onActiveAccountReady()
     }
 
@@ -70,6 +73,7 @@ class ToDoNCApp : Application() {
             previous.close()
             previous.consumeRemovedDatabaseNames().forEach(::deleteDatabase)
             container = createContainer()
+            mutableContainerGeneration.value++
             onActiveAccountReady()
             startActivity(
                 Intent(this, MainActivity::class.java).addFlags(
@@ -189,7 +193,20 @@ class AppContainer(
         sync = { sessionManager.sync() },
     )
 
+    init {
+        if (isLocalAccount) {
+            WidgetUpdater.refreshOnLocalDatabaseChanges(containerScope, database) {
+                WidgetUpdater.update(applicationContext)
+            }
+        }
+    }
+
+    @Volatile
+    var isClosed: Boolean = false
+        private set
+
     fun close() {
+        isClosed = true
         containerScope.cancel()
         database.close()
     }

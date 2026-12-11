@@ -69,6 +69,7 @@ fun ToDoNCNavHost(container: AppContainer, widgetTarget: WidgetTarget? = null) {
     var handledWidgetTarget by remember { mutableStateOf<WidgetTarget?>(null) }
 
     LaunchedEffect(credentials) {
+        if (container.isClosed) return@LaunchedEffect
         if (credentials == null) {
             navController.navigate(LOGIN) {
                 popUpTo(navController.graph.id) { inclusive = true }
@@ -83,6 +84,7 @@ fun ToDoNCNavHost(container: AppContainer, widgetTarget: WidgetTarget? = null) {
     }
 
     LaunchedEffect(widgetTarget, credentials) {
+        if (container.isClosed) return@LaunchedEffect
         val target = widgetTarget ?: return@LaunchedEffect
         if (credentials == null || target == handledWidgetTarget) return@LaunchedEffect
         handledWidgetTarget = target
@@ -108,10 +110,6 @@ fun ToDoNCNavHost(container: AppContainer, widgetTarget: WidgetTarget? = null) {
                     onLanguageChange = container.settingsStore::setLanguage,
                     onLocalProfileConfirmed = {
                         container.sessionManager.createOrActivateLocalProfile()
-                        navController.navigate(MAIN) {
-                            popUpTo(LOGIN) { inclusive = true }
-                            launchSingleTop = true
-                        }
                     },
                     onConnect = { serverUrl ->
                         loginViewModel.connect(serverUrl) { url ->

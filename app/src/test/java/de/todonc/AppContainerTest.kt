@@ -4,7 +4,16 @@ import androidx.test.core.app.ApplicationProvider
 import android.content.Context
 import de.todonc.data.security.InMemoryCredentialStore
 import de.todonc.data.security.AccountCredentials
+import de.todonc.domain.model.Task
+import de.todonc.widget.WidgetRepository
+import de.todonc.widget.WidgetUpdater
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -87,6 +96,41 @@ class AppContainerTest {
             assertEquals(firstMyDay.listId, secondMyDay.listId)
             assertEquals(1, container.syncStore.getLists().count { it.isMyDay })
         } finally {
+            container.close()
+        }
+    }
+
+    @Test
+    fun localDatabaseChangesRefreshTheWidgetSnapshot() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = InMemoryCredentialStore().apply { save(AccountCredentials.Local) }
+        val container = AppContainer(context, "local-widget-test.db", store)
+        val refreshScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val snapshots = Channel<de.todonc.widget.ScopedWidgetData>(Channel.UNLIMITED)
+        try {
+            val list = container.listRepository.createList("Widget list", "#3366FF", null)
+            WidgetUpdater.refreshOnLocalDatabaseChanges(
+                refreshScope,
+                container.database,
+                emitInitialState = true,
+            ) {
+                snapshots.send(WidgetRepository(container.database).loadScope(list.listId))
+            }
+            val initial = withTimeout(5_000) { snapshots.receive() }
+            assertEquals("Widget list", initial.title)
+            assertEquals(0, initial.openTaskCount)
+
+            container.listRepository.renameList(list.listId, "Updated widget list")
+            container.taskRepository.createTask(
+                container.syncStore.getList(list.listId)!!,
+                Task("widget-task", list.listId, "Local task"),
+            )
+
+            val updated = withTimeout(5_000) { snapshots.receive() }
+            assertEquals("Updated widget list", updated.title)
+            assertEquals(1, updated.openTaskCount)
+        } finally {
+            refreshScope.cancel()
             container.close()
         }
     }
