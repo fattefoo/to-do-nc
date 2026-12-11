@@ -34,10 +34,12 @@ import de.todonc.data.caldav.CalDavDiscovery
 import de.todonc.data.caldav.DavClient
 import de.todonc.data.attachment.AttachmentRepository
 import de.todonc.data.transfer.AccountDatabaseResolver
+import de.todonc.data.transfer.CompleteProfileTransferService
 import de.todonc.data.transfer.ListTransferService
 import de.todonc.data.transfer.NextcloudListTransferRemoteApiFactory
 import de.todonc.data.transfer.localAttachmentBytes
 import de.todonc.data.transfer.deleteLocalAttachment
+import de.todonc.data.transfer.deleteLocalAttachmentDirectory
 import de.todonc.widget.WidgetUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -186,6 +188,9 @@ class AppContainer(
             val name = accountDatabaseName(id, credentialStore.legacyAccountId())
             if (wasActive) removedDatabaseNames += name
             else applicationContext.deleteDatabase(name)
+            if (id == AccountCredentials.LOCAL_ACCOUNT_ID) {
+                runCatching { deleteLocalAttachmentDirectory(applicationContext, id) }
+            }
         },
     )
     val listTransferService = ListTransferService(
@@ -196,6 +201,12 @@ class AppContainer(
         remoteApiFactory = NextcloudListTransferRemoteApiFactory(httpClient, applicationContext),
         readLocalAttachment = { attachment -> localAttachmentBytes(applicationContext, attachment) },
         deleteLocalAttachment = { attachment -> deleteLocalAttachment(applicationContext, attachment) },
+    )
+    val completeProfileTransferService = CompleteProfileTransferService(
+        sourceDatabase = database,
+        credentialStore = credentialStore,
+        listTransferService = listTransferService,
+        accounts = { sessionManager.accounts.value },
     )
     private val isLocalAccount = credentialStore.load()?.isLocal == true
     private val localCalendarApi = LocalCalendarApi(syncStore)

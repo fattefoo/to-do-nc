@@ -396,3 +396,12 @@ fun deleteLocalAttachment(context: Context, attachment: Attachment) {
     val file = File(context.applicationContext.filesDir, "attachments/${AccountCredentials.LOCAL_ACCOUNT_ID}/$filename")
     if (file.exists() && !file.delete()) throw IllegalStateException("Local attachment could not be removed")
 }
+
+/** Removes the local profile's private attachment directory after its account is removed. */
+fun deleteLocalAttachmentDirectory(context: Context, accountId: String) {
+    require(accountId == AccountCredentials.LOCAL_ACCOUNT_ID) { "Only local-profile attachments may be removed here." }
+    val directory = File(context.applicationContext.filesDir, "attachments/$accountId")
+    if (directory.exists() && !directory.deleteRecursively()) {
+        throw IllegalStateException("Local profile attachments could not be removed")
+    }
+}

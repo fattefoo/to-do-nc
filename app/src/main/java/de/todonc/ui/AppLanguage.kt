@@ -194,6 +194,10 @@ object AppStrings {
         "Geplant" to "Planned",
         "Gespeicherte Konten" to "Saved accounts",
         "Geteilt" to "Shared",
+        "Das lokale Profil und seine Daten werden erst nach einer vollständig erfolgreichen Übertragung entfernt." to
+            "The local profile and its data will only be removed after the entire transfer succeeds.",
+        "Alle lokalen Listen, Aufgaben, Unteraufgaben, Anhänge und Erinnerungen werden übertragen. Das lokale Profil und seine Daten werden erst nach einer vollständig erfolgreichen Übertragung entfernt." to
+            "All local lists, tasks, subtasks, attachments, and reminders will be transferred. The local profile and its data will only be removed after the entire transfer succeeds.",
         "Hell" to "Light",
         "Heute" to "Today",
         "Aufgabenbenachrichtigungen: Erlaubt" to "Task notifications: Allowed",
@@ -216,6 +220,10 @@ object AppStrings {
         "Keine beschreibbare Liste vorhanden." to "No writable list available.",
         "Keine offenen Aufgaben" to "No open tasks",
         "Konten" to "Accounts",
+        "Kein Nextcloud-Profil gespeichert. Füge zuerst ein Nextcloud-Konto hinzu." to
+            "No Nextcloud profile is saved. Add a Nextcloud account first.",
+        "Kein Nextcloud-Profil verfügbar. Füge zuerst ein Konto hinzu." to
+            "No Nextcloud profile is available. Add an account first.",
         "Konten verwalten" to "Manage accounts",
         "Konto entfernen?" to "Remove account?",
         "Konto hinzufügen" to "Add account",
@@ -241,6 +249,8 @@ object AppStrings {
         "Listenname, Farbe oder Reihenfolge sind ungültig." to "List name, color or order is invalid.",
         "Listenänderung fehlgeschlagen." to "List change failed.",
         "Lizenz: Apache-2.0" to "License: Apache-2.0",
+        "Lokales Profil übertragen?" to "Transfer local profile?",
+        "Lokales Profil vollständig übertragen." to "Local profile transferred successfully.",
         "Lokale Daten dieses Kontos werden gelöscht." to "Local data for this account will be deleted.",
         "Löschen" to "Delete",
         "Manuell" to "Manual",
@@ -296,6 +306,18 @@ object AppStrings {
         "Suche nach Aufgaben…" to "Search tasks…",
         "Suche öffnen" to "Open search",
         "Synchronisierung" to "Synchronization",
+        "Übertragung läuft …" to "Transferring …",
+        "Übertragung ist fehlgeschlagen: " to "Transfer failed: ",
+        "Übertragung ist nicht verfügbar." to "Transfer is unavailable.",
+        "Übertragen" to "Transfer",
+        "In Nextcloud überführen" to "Transfer to Nextcloud",
+        "Zielprofil" to "Target profile",
+        "Nextcloud-Profil auswählen" to "Select a Nextcloud profile",
+        "Die Übertragung ist nur aus einem lokalen Profil verfügbar." to
+            "Transfer is only available from a local profile.",
+        "Die Liste wurde im Zielprofil bereits gefunden. Das lokale Profil und alle Daten bleiben erhalten." to
+            "This list already exists in the target profile. The local profile and all data will be kept.",
+        "Das lokale Profil und alle Daten bleiben erhalten." to "The local profile and all data will be kept.",
         "Synchronisierung fehlgeschlagen" to "Synchronization failed",
         "Synchronisierung läuft …" to "Synchronizing …",
         "Synchronisierung teilweise fehlgeschlagen" to "Synchronization partially failed",

@@ -5,10 +5,12 @@ import androidx.test.core.app.ApplicationProvider
 import android.content.Context
 import de.todonc.data.security.AccountCredentials
 import de.todonc.data.security.InMemoryCredentialStore
+import de.todonc.data.transfer.deleteLocalAttachmentDirectory
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -17,6 +19,17 @@ import java.io.RandomAccessFile
 
 @RunWith(RobolectricTestRunner::class)
 class LocalAttachmentTest {
+    @Test
+    fun profileAttachmentCleanupOnlyAcceptsAndRemovesTheLocalProfileDirectory() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val directory = File(context.filesDir, "attachments/${AccountCredentials.LOCAL_ACCOUNT_ID}")
+        File(directory, "nested/file.pdf").apply { parentFile?.mkdirs(); writeBytes(byteArrayOf(1, 2, 3)) }
+
+        deleteLocalAttachmentDirectory(context, AccountCredentials.LOCAL_ACCOUNT_ID)
+
+        assertFalse(directory.exists())
+    }
+
     @Test
     fun localUploadAndDownloadStayOnDeviceAndEnforceSizeLimit() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()

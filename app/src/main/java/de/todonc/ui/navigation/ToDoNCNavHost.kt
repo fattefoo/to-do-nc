@@ -192,6 +192,7 @@ fun ToDoNCNavHost(container: AppContainer, widgetTarget: WidgetTarget? = null) {
                     onSwitchAccount = container.sessionManager::switchAccount,
                     onRemoveAccount = container.sessionManager::removeAccount,
                     onLogout = settingsViewModel::logout,
+                    onTransferLocalProfile = container.completeProfileTransferService::transfer,
                 )
             }
             composable(SETTINGS) {
