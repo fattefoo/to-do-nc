@@ -5,9 +5,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -18,20 +18,19 @@ class AccountMenuTest {
     @get:Rule val composeRule = createComposeRule()
 
     @Test
-    fun allOptionsArePresentAndPixelAndTabletSpacingSharesItsInterItemValue() {
-        assertEquals(24.dp, accountMenuSpacing(tablet = false))
-        assertEquals(32.dp, accountMenuSpacing(tablet = true))
+    fun allOptionsUseOverviewAlignedFortyEightDpRowsWithEqualPitch() {
         composeRule.setContent {
             AccountMenu(Modifier.fillMaxSize(), onAddAccount = {}, onManageAccounts = {}, onOpenSettings = {})
         }
         composeRule.onNodeWithText("Konto hinzufügen").assertIsDisplayed()
         composeRule.onNodeWithText("Konten verwalten").assertIsDisplayed()
         composeRule.onNodeWithText("Einstellungen").assertIsDisplayed()
-    }
 
-    @Test
-    fun tabletItemsAreLargerThanPixelItems() {
-        assertTrue(accountMenuItemVerticalPadding(true) > accountMenuItemVerticalPadding(false))
-        assertTrue(accountMenuIconSize(true) > accountMenuIconSize(false))
+        val rows = listOf("account-menu-add", "account-menu-manage", "account-menu-settings")
+            .map { composeRule.onNodeWithTag(it).fetchSemanticsNode().boundsInRoot }
+        val density = composeRule.density.density
+        rows.forEach { row -> assertEquals(48f, row.height / density, 0.1f) }
+        assertEquals(48f, (rows[1].top - rows[0].top) / density, 0.1f)
+        assertEquals(48f, (rows[2].top - rows[1].top) / density, 0.1f)
     }
 }

@@ -108,7 +108,7 @@ class TabletHomeScreenTest {
     }
 
     @Test
-    fun tabletAccountOptionsKeepOverviewAndDismissBackAndClose() {
+    fun tabletAccountOverlayStartsAtHeaderAndCoversOverviewUntilDismissed() {
         val tabletConfiguration = Configuration().apply {
             screenWidthDp = 1200
             screenHeightDp = 1600
@@ -131,7 +131,15 @@ class TabletHomeScreenTest {
         composeRule.onNodeWithText("Konto hinzufügen").assertIsDisplayed()
         composeRule.onNodeWithText("Konten verwalten").assertIsDisplayed()
         composeRule.onNodeWithTag("account-menu-settings").assertIsDisplayed()
-        assertOverviewVisible()
+        composeRule.onAllNodesWithText("Tablet-Konto").assertCountEquals(1)
+        val headerBounds = composeRule.onNodeWithTag("account-header").fetchSemanticsNode().boundsInRoot
+        val overlayBounds = composeRule.onNodeWithTag("account-menu-overlay").fetchSemanticsNode().boundsInRoot
+        val rootBounds = composeRule.onNodeWithTag("main-screen-root").fetchSemanticsNode().boundsInRoot
+        val myDayBounds = composeRule.onNodeWithTag("smart-view-MY_DAY").fetchSemanticsNode().boundsInRoot
+        assertTrue("Overlay starts exactly at header bottom", abs(overlayBounds.top - headerBounds.bottom) <= 1f)
+        assertTrue("Overlay matches the left-pane header width", abs(overlayBounds.width - headerBounds.width) <= 1f)
+        assertTrue("Overlay reaches the bottom of the left pane", abs(overlayBounds.bottom - rootBounds.bottom) <= 1f)
+        assertTrue("Overlay covers the overview beginning with Mein Tag", overlayBounds.top <= myDayBounds.top && overlayBounds.bottom > myDayBounds.top)
 
         composeRule.runOnUiThread {
             composeRule.activity.onBackPressedDispatcher.onBackPressed()
@@ -141,6 +149,7 @@ class TabletHomeScreenTest {
         assertOverviewVisible()
 
         composeRule.onNodeWithContentDescription("Kontomenü öffnen").performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("account-menu-close").performClick()
         composeRule.onNodeWithText("Konto hinzufügen").assertDoesNotExist()
         assertOverviewVisible()

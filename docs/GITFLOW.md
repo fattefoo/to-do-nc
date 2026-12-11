@@ -137,11 +137,11 @@ gh api repos/OWNER/REPO/issues/5 --jq .sub_issues_summary
 
 ## Bundled work and counters
 
-Group related feature and bug work into one feature/bug branch and build/test once for the bundle, not after each individual item. Increment `featureCount` for a feature bundle and `bugCount` for a bug bundle in `gradle/version.properties` on that feature/bug branch. When the bundle is merged, update the corresponding counts on `dev` so its counters reflect the integrated work. `featureCount` is 0–9 and `bugCount` is 0–99; the combined counter resets only as part of an explicitly coordinated version update.
+Group related feature and bug work into one feature/bug branch and build/test once for the bundle, not after each individual item. Increment `featureCount` for each feature bundle and increment `bugCount` immediately when each bug issue is taken into work in `gradle/version.properties` on that active feature/bug branch; do not defer bug increments until merge. When the bundle is merged, update the corresponding counts on `dev` so its counters reflect the integrated work. `featureCount` is 0–9 and `bugCount` is 0–99; the combined counter resets only as part of an explicitly coordinated version update.
 
 ## Version scheme
 
-`gradle/version.properties` stores the numeric `MAJOR.MINOR.PATCH` base version, the `releaseVersion` override, and the feature/bug counters. The current dev/feature line is **`1.5.6+dev+310`**, and the released `main` line is **`1.5.6`**. On `main`, the app uses `releaseVersion` with no development suffix. On every other branch, it uses `baseVersion` and the counters:
+`gradle/version.properties` stores the numeric `MAJOR.MINOR.PATCH` base version, the `releaseVersion` override, and the feature/bug counters. The current dev/feature line is **`1.5.6+dev+311`**, and the released `main` line is **`1.5.6`**. On `main`, the app uses `releaseVersion` with no development suffix. On every other branch, it uses `baseVersion` and the counters:
 
 ```text
 MAJOR.MINOR.PATCH+dev+XYZ
