@@ -61,6 +61,32 @@ Example merge commit:
 Merge PR #123: Add task reminders and preserve completed tasks [FEAT-123] [BUG-456]
 ```
 
+## Issue hierarchy
+
+Every user story is a GitHub issue labelled `user-story` with a stable `US-...` ID. Every
+implementation task is a separate GitHub issue labelled `task`, linked as a GitHub
+**sub-issue** of its user story. Bug reports are GitHub issues labelled `bug`; when a bug
+belongs to a story, link it as a sub-issue too.
+
+- The **sub-issue sidebar is the authoritative task tracker**. Do not use markdown
+  checkboxes in the story body as the task tracker; the story body keeps the description,
+  acceptance criteria, decisions and links.
+- Create the story issue first, then create each task issue, then add it with the GitHub
+  sub-issues API. Verify the result with `sub_issues_summary` before starting work.
+- A task issue must name its parent story in the body and carry its own stable ID
+  (`TASK-...`, `BUG-...`, or a GitHub issue number).
+- PR bodies and merge commits reference the story and task issue numbers/IDs.
+- When a story is complete, all required sub-issues must be closed or explicitly waived;
+  close the story only after its acceptance criteria are verified.
+
+Example linking an existing task issue to story issue `#5`:
+
+```bash
+TASK_ID=$(gh api repos/OWNER/REPO/issues/6 --jq .id)
+gh api --method POST repos/OWNER/REPO/issues/5/sub_issues -F sub_issue_id="$TASK_ID"
+gh api repos/OWNER/REPO/issues/5 --jq .sub_issues_summary
+```
+
 ## Bundled work and counters
 
 Group related feature and bug work into one feature/bug branch and build/test once for the bundle, not after each individual item. Increment `featureCount` for a feature bundle and `bugCount` for a bug bundle in `gradle/version.properties` on that feature/bug branch. When the bundle is merged, update the corresponding counts on `dev` so its counters reflect the integrated work. `featureCount` is 0–9 and `bugCount` is 0–99; the combined counter resets only as part of an explicitly coordinated version update.
